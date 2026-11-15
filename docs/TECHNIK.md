@@ -101,11 +101,25 @@ Bildschirm-x = (wx − wy) · ts − view.x
 Bildschirm-y = (wx + wy) · ts/2 − wz · 1,15·ts − view.y
 ```
 
-`wx, wy` sind gedrehte Kartenkoordinaten, `wz` die Höhe in Feldbreiten. Die Drehung (`rot` 0–3) wird über `rotF`/`unrotF` auf Karten- und Weltkoordinaten abgebildet, für Richtungen über `rotDelta`. Gezeichnet wird in drei Durchgängen: Boden (ohne Reihenfolge), optional Overlay, dann Objekte diagonal von hinten nach vorn (aufsteigende Summe `rx + ry`). Mehrfeldrige Gebäude werden auf ihrem vordersten Feld gezeichnet. Bei sehr hohen Nachbargebäuden kann es dadurch an den Kanten selten zu kleinen Überdeckungsfehlern kommen.
+`wx, wy` sind gedrehte Kartenkoordinaten, `wz` die Höhe in Feldbreiten. Die Drehung (`rot` 0–3) wird über `rotF`/`unrotF` auf Karten- und Weltkoordinaten abgebildet, für Richtungen über `rotDelta`. Gezeichnet wird in drei Durchgängen: Boden (ohne Reihenfolge), optional Overlay, dann Objekte diagonal von hinten nach vorn (aufsteigende Summe `rx + ry`). Himmel, Boden und Overlay landen in einem Zwischenspeicher (`groundCanvas`), der nur erneuert wird, wenn sich Ansicht, Stadt oder Tageszeit ändern; das Wasser animiert dadurch in etwa drei Schritten pro Sekunde. Mehrfeldrige Gebäude werden auf ihrem vordersten Feld gezeichnet. Bei sehr hohen Nachbargebäuden kann es dadurch an den Kanten selten zu kleinen Überdeckungsfehlern kommen.
 
-Grundformen sind Quader (`box`) mit Dach, linker und rechter Wand in drei Helligkeiten, Satteldachhäuser (`gableHouse`), Pyramidendächer und Fensterreihen. Unterhalb bestimmter Zoomstufen werden Details (Fenster, Autos, Rauch) weggelassen.
+Grundformen sind Quader (`box`, `roofBox` mit Attika), Satteldachhäuser (`gable`), Pyramiden, Zylinder (`cyl` für Tanks und Schornsteine), Einzelfenster (`windows`) und Glasfassaden mit Fensterbändern (`bands`). Drei Detailstufen hängen an der Zoomstufe: unter 8 Pixel halber Kachelbreite einfache Quader, ab 10 (`D1`) Dachränder, Bäume und Parkplätze, ab 18 (`D2`) Einzelfenster, Zebrastreifen und Dachaufbauten.
+
+**Gelände.** `gfx(s)` berechnet je Spielstand einmalig (WeakMap) weiche Grüntöne aus Rauschen, den Abstand jedes Wasserfelds zum Ufer (hellere Flachwasserzonen) und die Verteilung von Nadel- und Laubwald. Sandstreifen und Brandung entstehen an Kanten zwischen Land und Wasser.
+
+**Farben und Nacht.** Alle Flächen holen ihre Farbe über `col(farbe, helligkeit)`. Die Funktion dunkelt je nach Nachtstufe `NL` (0–8) ab und tönt bläulich; Ergebnisse liegen in einem Cache je Stufe. Lichter (erleuchtete Fenster, Laternen) werden mit `quadRaw` ungetönt gezeichnet. Lichtscheine sammelt `glow()` und `drawGlows()` zeichnet sie am Ende additiv. Die Tageszeit kommt aus `ui.night` (0 = Tag, 1 = Nacht); `ui.js` berechnet sie aus der Spielzeit (ein Tag = 5 Minuten Echtzeit). Bei aktivem Overlay ist immer Tag.
+
+**Bauanimation.** Der Renderer vergleicht pro Bild `lvl` und `kind` mit dem letzten Stand. Neue oder gewachsene Gebäude bekommen einen Zeitstempel und werden 650 ms lang über den Höhenfaktor `ZK` von klein auf volle Höhe gezeichnet.
+
+**Vorschau.** Für Gebäude-Werkzeuge zeichnet der Renderer das echte Gebäude halbtransparent an der Mausposition (`preview.ghost`).
+
+**Leistung.** `ui.js` misst die Zeichendauer und zeichnet nur jedes zweite Bild, wenn sie im Mittel über 14 ms liegt.
 
 **Minikarte.** Ein Pixel pro Feld, per `ImageData` erzeugt und skaliert gezeichnet; der sichtbare Bereich wird als Vieleck eingezeichnet, damit er auch in der gedrehten 3D-Ansicht stimmt.
+
+## Rückgängig
+
+`SC.Undo` (`state.js`) merkt sich je Bauaktion nur die tatsächlich geänderten Felder, die Änderungen an der Gebäudeliste und den bezahlten Betrag: `Undo.begin(s)` vor der Aktion, `Undo.commit(s, snap)` danach. `Undo.undo(s)` stellt genau diese Felder wieder her und erstattet das Geld; Wachstum, das seither woanders passiert ist, bleibt erhalten. Der Stapel fasst 15 Aktionen und wird beim Laden oder Starten eines Spiels geleert.
 
 ## Mehrsprachigkeit
 

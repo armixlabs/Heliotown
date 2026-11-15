@@ -23,8 +23,13 @@ Zum Mitnehmen auf einen anderen PC einfach den ganzen Ordner kopieren. Es gibt k
 - **Simulation:** Stromnetz mit begrenzter Leistung, Nachfrage nach Wohnen/Gewerbe/Industrie, Verschmutzung, Kriminalität, Bodenwert, Verkehr, Brände und Stadthaushalt mit Steuersatz.
 - **Berater-Hinweise**, Meilensteine von der Siedlung bis zur Metropole und Statistiken mit Diagrammen.
 - **Ansichten** für Strom, Straßenanbindung, Verschmutzung, Kriminalität, Bodenwert, Verkehr und die Reichweite der Dienste.
+- **Detailreiche 3D-Grafik:** Strände und Wassertiefe, Laub- und Nadelwald, Straßen mit Gehsteigen, Zebrastreifen und Laternen, Häuser mit Gärten und Pools, Glastürme, Fabriken mit Sheddach und Tanks. Neue Gebäude wachsen sichtbar aus dem Boden.
+- **Tag und Nacht:** Die Tageszeit wechselt, nachts leuchten Fenster, Laternen, Autoscheinwerfer und das Flutlicht im Stadion. Abschaltbar in den Einstellungen oder mit `N`.
+- **Komfort:** Rückgängig für Bauaktionen, Gebäude-Vorschau vor dem Bauen, ausführliche Tooltips, eine Checkliste „Erste Schritte“, Saldo pro Monat in der Kopfleiste und Sprung zum Brandort per Klick auf die Meldung.
 
-![Nahaufnahme: Wohntürme, Polizei, Feuerwehr, Schule und Solarpark](docs/screenshot-nah.jpg)
+![Nahaufnahme: Wohntürme mit Dachgärten, Polizeiwache und Bürotürme](docs/screenshot-nah.jpg)
+
+![Dieselbe Stadt bei Nacht](docs/screenshot-nacht.jpg)
 
 ## Sprache
 
@@ -59,6 +64,9 @@ Tipps: Industrie verschmutzt, also Abstand zu Wohngebieten halten. Wasser, Parks
 | `Q` `B` `R` `L` | Info, Abriss, Straße, Stromleitung |
 | `W` `G` `I` | Wohn-, Gewerbe-, Industriezone (gleiche Tasten auch in der englischen Version) |
 | `Esc` | Aktion abbrechen |
+| Rechtsklick | Werkzeug ablegen (zurück zu Info) |
+| `Strg` + `Z` | Letzte Bauaktion rückgängig machen |
+| `N` | Tag-Nacht-Wechsel an/aus |
 | `Strg` + `S` | Schnellspeichern |
 
 ## Spielstände

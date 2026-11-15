@@ -264,6 +264,48 @@
     return { tiles: out, total };
   };
 
+  // ---------- Rückgängig ----------
+  // Merkt sich je Bauaktion nur die geänderten Felder, damit zwischenzeitliches Wachstum erhalten bleibt.
+  const Undo = SC.Undo = { stack: [], MAX: 15 };
+  const bcopy = b => ({ t: b.t, x: b.x, y: b.y });
+  const bkey = b => b.t + ':' + b.x + ':' + b.y;
+  Undo.begin = s => ({ terrain: s.terrain.slice(), kind: s.kind.slice(), zone: s.zone.slice(), lvl: s.lvl.slice(),
+    vari: s.vari.slice(), buildings: s.buildings.map(bcopy), money: s.money });
+  Undo.commit = function (s, snap) {
+    const idx = [];
+    for (let i = 0; i < s.N; i++)
+      if (snap.kind[i] !== s.kind[i] || snap.zone[i] !== s.zone[i] || snap.terrain[i] !== s.terrain[i] || snap.lvl[i] !== s.lvl[i]) idx.push(i);
+    if (!idx.length) return false;
+    Undo.stack.push({ s, idx, old: idx.map(i => [snap.terrain[i], snap.kind[i], snap.zone[i], snap.lvl[i], snap.vari[i]]),
+      refund: snap.money - s.money, bOld: snap.buildings, bNew: s.buildings.map(bcopy) });
+    if (Undo.stack.length > Undo.MAX) Undo.stack.shift();
+    return true;
+  };
+  Undo.available = s => Undo.stack.length > 0 && Undo.stack[Undo.stack.length - 1].s === s;
+  Undo.clear = () => { Undo.stack.length = 0; };
+  // Macht die letzte Bauaktion rückgängig; liefert den erstatteten Betrag oder null
+  Undo.undo = function (s) {
+    if (!Undo.available(s)) return null;
+    const e = Undo.stack.pop();
+    e.idx.forEach((i, n) => {
+      const o = e.old[n];
+      s.terrain[i] = o[0]; s.kind[i] = o[1]; s.zone[i] = o[2]; s.lvl[i] = o[3]; s.vari[i] = o[4]; s.fire[i] = 0;
+    });
+    const oldSet = new Set(e.bOld.map(bkey)), newSet = new Set(e.bNew.map(bkey));
+    s.buildings = s.buildings.filter(b => !(newSet.has(bkey(b)) && !oldSet.has(bkey(b))));
+    for (const b of e.bOld) if (!newSet.has(bkey(b)) && !s.buildings.some(c => bkey(c) === bkey(b))) s.buildings.push(bcopy(b));
+    s.origin.fill(-1);
+    for (const b of s.buildings) {
+      const bt = SC.BTYPES[b.t], o = b.y * s.W + b.x;
+      for (let dy = 0; dy < bt.size; dy++)
+        for (let dx = 0; dx < bt.size; dx++) s.origin[(b.y + dy) * s.W + b.x + dx] = o;
+    }
+    s.burning = s.burning.filter(i => s.fire[i]);
+    s.money += e.refund;
+    s.changed = true;
+    return e.refund;
+  };
+
   // ---------- Serialisierung ----------
   function rleEncode(u8) {
     const out = [];

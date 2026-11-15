@@ -29,6 +29,7 @@
       <button data-speed="3" data-i18n-title="tb.fast">▶▶▶</button>
     </div>
     <div class="spacer"></div>
+    <button id="btnUndo" class="tb" data-i18n-title="undo.btn">↶</button>
     <button id="btnRotL" class="tb" data-i18n-title="tb.rotL">⟲</button>
     <button id="btnRotR" class="tb" data-i18n-title="tb.rotR">⟳</button>
     <button id="btnView" class="tb">🗺️ <span class="t">2D</span></button>
@@ -51,6 +52,9 @@
   <div id="ticker" class="hidden" data-i18n-title="ticker.title"></div>
   <div id="toasts"></div>
   <div id="cursorTip" class="hidden"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="guide" class="hidden"></div>
+  <button id="pauseBadge" class="hidden"></button>
 
   <div id="modal" class="hidden"><div id="dialog"></div></div>
   <input type="file" id="fileInput" accept=".json,application/json" class="hidden">

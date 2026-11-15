@@ -178,3 +178,27 @@ table.tbl tr.sum td { font-weight: 700; border-top: 2px solid var(--line); }
 /* Sprachauswahl */
 .langRow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; }
 .langPick { display: flex; gap: 6px; }
+
+/* Tooltip der Werkzeugleiste */
+#tooltip { position: fixed; z-index: 35; width: 250px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,.45); pointer-events: none; font-size: 13px; }
+#tooltip h4 { margin: 0 0 6px; font-size: 14px; }
+#tooltip kbd, .help kbd { background: rgba(255,255,255,0.12); border-radius: 4px; padding: 0 5px; font: 11px monospace; }
+#tooltip p { margin: 8px 0 0; color: var(--muted); line-height: 1.35; }
+
+/* Erste Schritte */
+#guide { position: fixed; left: 170px; top: calc(var(--top) + 10px); width: 270px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; z-index: 9; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+#guide h4 { margin: 0 0 6px; font-size: 14px; }
+#guide .close { position: absolute; right: 6px; top: 6px; background: none; border: 0; color: var(--muted); font-size: 14px; }
+.gstep { padding: 2px 0; color: var(--muted); }
+.gstep.done { color: #8be29b; text-decoration: line-through; text-decoration-color: rgba(139,226,155,.4); }
+.gstep.next { color: var(--text); font-weight: 600; }
+
+/* Pause-Anzeige, Saldo, anklickbare Meldungen */
+#pauseBadge { position: fixed; left: 50%; transform: translateX(-50%); bottom: 52px; z-index: 9; background: rgba(255,183,3,0.92); color: #222;
+  border: 0; border-radius: 16px; padding: 5px 14px; font-weight: 600; font-size: 13px; }
+.stat small { font-size: 11px; margin-left: 4px; opacity: .9; }
+.toast.click { pointer-events: auto; cursor: pointer; }
+.tb:disabled { opacity: .35; cursor: default; }
+@media (max-width: 900px) { #guide { left: 74px; width: 220px; } .stat small { display: none; } }

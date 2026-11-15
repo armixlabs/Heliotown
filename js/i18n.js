@@ -191,10 +191,23 @@
       '<li><kbd>Leertaste</kbd> Pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit</li>' +
       '<li><kbd>V</kbd> 3D-/2D-Ansicht · <kbd>Z</kbd>/<kbd>X</kbd> (oder <kbd>,</kbd>/<kbd>.</kbd>) Ansicht drehen</li>' +
       '<li><kbd>Q</kbd> Info · <kbd>B</kbd> Abriss · <kbd>R</kbd> Straße · <kbd>L</kbd> Leitung · <kbd>W</kbd> Wohnen · <kbd>G</kbd> Gewerbe · <kbd>I</kbd> Industrie · <kbd>Esc</kbd> abbrechen</li>' +
-      '<li><kbd>Strg</kbd>+<kbd>S</kbd> Schnellspeichern</li></ul>' +
+      '<li><kbd>Strg</kbd>+<kbd>S</kbd> Schnellspeichern · <kbd>Strg</kbd>+<kbd>Z</kbd> letzte Bauaktion rückgängig</li>' +
+      '<li><b>Rechtsklick</b>: Werkzeug ablegen · <kbd>N</kbd> Tag-Nacht-Wechsel an/aus</li></ul>' +
       '<h3>Spielstände</h3><p>Alles wird lokal im Browser gespeichert (automatisch jedes Spieljahr). ' +
       'Um eine Stadt auf einen anderen PC mitzunehmen, exportiere sie unter 💾 als Datei und importiere sie dort.</p>' +
       '<h3>Sprache</h3><p>Die Sprache stellst du im Hauptmenü (☰) um.</p>',
+
+    // Bedienhilfen
+    'undo.btn': 'Rückgängig [Strg+Z]', 'undo.done': 'Rückgängig gemacht – {v} erstattet.', 'undo.none': 'Nichts rückgängig zu machen.',
+    'tt.cost': 'Kosten', 'tt.perTile': 'pro Feld', 'tt.bridge': 'Brücke', 'tt.size': 'Größe',
+    'tb.net': 'Saldo pro Monat (Prognose)', 'ticker.jump': 'Klicken, um zum Ort zu springen',
+    'pause.badge': '⏸ Pausiert – klicken oder Leertaste zum Fortsetzen',
+    'guide.title': 'Erste Schritte', 'guide.plant': 'Kraftwerk bauen', 'guide.road': 'Straße ziehen',
+    'guide.zones': 'Wohn-, Gewerbe- und Industriezone ausweisen', 'guide.power': 'Alle Zonen mit Strom versorgen',
+    'guide.pop': 'Zeit laufen lassen, bis die ersten Einwohner einziehen',
+    'guide.done': 'Geschafft! Deine Stadt wächst. Behalte Nachfrage und Haushalt im Blick.',
+    'se.daynight': 'Tag und Nacht', 'se.daynightDesc': 'Tageszeit wechselt, nachts leuchten Fenster und Laternen',
+    'toast.dayNightOn': 'Tag-Nacht-Wechsel eingeschaltet.', 'toast.dayNightOff': 'Tag-Nacht-Wechsel ausgeschaltet.',
 
     'noscript': 'Heliotown benötigt JavaScript.'
   };
@@ -367,10 +380,22 @@
       '<li><kbd>Space</kbd> pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> game speed</li>' +
       '<li><kbd>V</kbd> 3D/2D view · <kbd>Z</kbd>/<kbd>X</kbd> (or <kbd>,</kbd>/<kbd>.</kbd>) rotate view</li>' +
       '<li><kbd>Q</kbd> Info · <kbd>B</kbd> Bulldoze · <kbd>R</kbd> Road · <kbd>L</kbd> Power line · <kbd>W</kbd> Residential · <kbd>G</kbd> Commercial · <kbd>I</kbd> Industrial · <kbd>Esc</kbd> cancel</li>' +
-      '<li><kbd>Ctrl</kbd>+<kbd>S</kbd> quick save</li></ul>' +
+      '<li><kbd>Ctrl</kbd>+<kbd>S</kbd> quick save · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo last build action</li>' +
+      '<li><b>Right click</b>: put the tool away · <kbd>N</kbd> day-night cycle on/off</li></ul>' +
       '<h3>Saved games</h3><p>Everything is saved locally in your browser (automatically every game year). ' +
       'To take a city to another PC, export it as a file via 💾 and import it there.</p>' +
       '<h3>Language</h3><p>You can change the language in the main menu (☰).</p>',
+
+    'undo.btn': 'Undo [Ctrl+Z]', 'undo.done': 'Undone – {v} refunded.', 'undo.none': 'Nothing to undo.',
+    'tt.cost': 'Cost', 'tt.perTile': 'per tile', 'tt.bridge': 'Bridge', 'tt.size': 'Size',
+    'tb.net': 'Balance per month (forecast)', 'ticker.jump': 'Click to jump to the location',
+    'pause.badge': '⏸ Paused – click or press Space to resume',
+    'guide.title': 'Getting started', 'guide.plant': 'Build a power plant', 'guide.road': 'Lay a road',
+    'guide.zones': 'Zone residential, commercial and industrial land', 'guide.power': 'Supply all zones with power',
+    'guide.pop': 'Let time run until the first residents move in',
+    'guide.done': 'Well done! Your city is growing. Keep an eye on demand and budget.',
+    'se.daynight': 'Day and night', 'se.daynightDesc': 'Time of day changes; windows and street lamps light up at night',
+    'toast.dayNightOn': 'Day-night cycle switched on.', 'toast.dayNightOff': 'Day-night cycle switched off.',
 
     'noscript': 'Heliotown requires JavaScript.'
   };
