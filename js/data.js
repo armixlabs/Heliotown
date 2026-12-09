@@ -29,7 +29,11 @@ window.SC = window.SC || {};
     { key: 'school', size: 2, cost: 900, upkeep: 30, radius: 16, icon: '🏫', group: 'services' },
     { key: 'hospital', size: 2, cost: 1200, upkeep: 40, radius: 18, icon: '🏥', group: 'services' },
     { key: 'park', size: 1, cost: 60, upkeep: 1, radius: 5, icon: '🌳', group: 'leisure' },
-    { key: 'stadium', size: 3, cost: 9000, upkeep: 90, radius: 30, minPop: 3000, icon: '🏟️', group: 'leisure' }
+    { key: 'stadium', size: 3, cost: 9000, upkeep: 90, radius: 30, minPop: 3000, icon: '🏟️', group: 'leisure' },
+    // Wahrzeichen: je Stadt nur einmal, heben den Bodenwert im Umkreis (neue Typen immer hinten anfügen – die ID steht im Spielstand)
+    { key: 'cityhall', size: 2, cost: 5000, upkeep: 20, radius: 18, minPop: 1000, icon: '🏛️', group: 'landmarks', landmark: true, unique: true },
+    { key: 'lighthouse', size: 1, cost: 4000, upkeep: 10, radius: 14, minPop: 2500, icon: '⚓', group: 'landmarks', landmark: true, unique: true, coastal: true },
+    { key: 'tvtower', size: 2, cost: 15000, upkeep: 40, radius: 28, minPop: 8000, icon: '🗼', group: 'landmarks', landmark: true, unique: true }
   ];
   SC.BKEY = {};
   SC.BTYPES.forEach((b, i) => {
@@ -96,6 +100,8 @@ window.SC = window.SC || {};
     return (n < 0 ? '−' : '') + (SC.lang === 'de' ? v + ' €' : '€' + v);
   };
   SC.dateStr = s => SC.MONTHS[s.month] + ' ' + s.year;
+  // Jahreszeit aus dem Monat: 0 Winter (Dez–Feb), 1 Frühling (Mär–Mai), 2 Sommer (Jun–Aug), 3 Herbst (Sep–Nov)
+  SC.seasonOf = m => (m === 11 || m < 2 ? 0 : m < 5 ? 1 : m < 8 ? 2 : 3);
   SC.msgText = e => (e.k ? SC.t(e.k, e.p || undefined) : e.msg);
   SC.msgDate = e => (e.k ? SC.MONTHS[e.m] + ' ' + e.y : e.d);
   SC.esc = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

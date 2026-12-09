@@ -192,7 +192,8 @@
       '<li><kbd>V</kbd> 3D-/2D-Ansicht · <kbd>Z</kbd>/<kbd>X</kbd> (oder <kbd>,</kbd>/<kbd>.</kbd>) Ansicht drehen</li>' +
       '<li><kbd>Q</kbd> Info · <kbd>B</kbd> Abriss · <kbd>R</kbd> Straße · <kbd>L</kbd> Leitung · <kbd>W</kbd> Wohnen · <kbd>G</kbd> Gewerbe · <kbd>I</kbd> Industrie · <kbd>Esc</kbd> abbrechen</li>' +
       '<li><kbd>Strg</kbd>+<kbd>S</kbd> Schnellspeichern · <kbd>Strg</kbd>+<kbd>Z</kbd> letzte Bauaktion rückgängig</li>' +
-      '<li><b>Rechtsklick</b>: Werkzeug ablegen · <kbd>N</kbd> Tag-Nacht-Wechsel an/aus</li></ul>' +
+      '<li><b>Rechtsklick</b>: Werkzeug ablegen · <kbd>N</kbd> Tag-Nacht-Wechsel an/aus · <kbd>M</kbd> Klänge an/aus</li></ul>' +
+      '<h3>Wenn etwas nicht wächst</h3><p>Klicke mit dem Info-Werkzeug auf das Feld: Unter „Entwicklung“ steht, was fehlt. Hinweise mit 📍 in der Laufschrift führen per Klick direkt zur Problemstelle.</p>' +
       '<h3>Spielstände</h3><p>Alles wird lokal im Browser gespeichert (automatisch jedes Spieljahr). ' +
       'Um eine Stadt auf einen anderen PC mitzunehmen, exportiere sie unter 💾 als Datei und importiere sie dort.</p>' +
       '<h3>Sprache</h3><p>Die Sprache stellst du im Hauptmenü (☰) um.</p>',
@@ -208,6 +209,53 @@
     'guide.done': 'Geschafft! Deine Stadt wächst. Behalte Nachfrage und Haushalt im Blick.',
     'se.daynight': 'Tag und Nacht', 'se.daynightDesc': 'Tageszeit wechselt, nachts leuchten Fenster und Laternen',
     'toast.dayNightOn': 'Tag-Nacht-Wechsel eingeschaltet.', 'toast.dayNightOff': 'Tag-Nacht-Wechsel ausgeschaltet.',
+
+    // Wahrzeichen
+    'grp.landmarks': 'Wahrzeichen',
+    'b.cityhall': 'Rathaus', 'b.cityhall.desc': 'Das Herz der Stadtverwaltung. Hebt den Bodenwert im Umkreis. Nur einmal pro Stadt, ab 1.000 Einwohnern.',
+    'b.lighthouse': 'Leuchtturm', 'b.lighthouse.desc': 'Wahrzeichen an der Küste, nachts mit kreisendem Licht. Muss direkt am Wasser stehen. Nur einmal pro Stadt, ab 2.500 Einwohnern.',
+    'b.tvtower': 'Fernsehturm', 'b.tvtower.desc': 'Weithin sichtbares Wahrzeichen mit großem Bodenwert-Bonus. Nur einmal pro Stadt, ab 8.000 Einwohnern.',
+    'pv.unique': 'gibt es schon – nur einmal pro Stadt', 'pv.coast': 'muss direkt am Wasser stehen',
+
+    // Warum wächst das (nicht)?
+    'gr.title': 'Entwicklung',
+    'gr.noRoad': 'Keine Straße in 3 Feldern – ohne Anbindung entsteht hier nichts.',
+    'gr.noPower': 'Kein Strom – verbinde die Zone mit dem Stromnetz.',
+    'gr.max': 'Höchste Ausbaustufe erreicht.',
+    'gr.lv': 'Bodenwert {have} ist zu niedrig. Ab {need} entsteht hier: {lvl}. Parks, Wasser, Schulen und weniger Verschmutzung heben ihn.',
+    'gr.pop': 'Die Stadt ist noch zu klein. Ab {n} Einwohnern entsteht hier: {lvl}.',
+    'gr.demandR': 'Kaum Nachfrage nach Wohnungen – es fehlen Arbeitsplätze.',
+    'gr.demandC': 'Kaum Nachfrage nach Läden und Büros – es fehlen Kunden.',
+    'gr.demandI': 'Kaum Nachfrage nach Industrie – es fehlen Arbeitskräfte.',
+    'gr.pollution': 'Die Luft ist schlecht – Familien meiden diese Gegend.',
+    'gr.crime': 'Hohe Kriminalität bremst die Entwicklung – eine Polizeiwache hilft.',
+    'gr.tax': 'Steuersatz {n} % bremst das Wachstum.',
+    'gr.ok': 'Alles bereit – hier wird bald gebaut.',
+
+    // Bürgerstimmen
+    'voice.prefix': 'Bürgerstimme',
+    'voice.pollution': ['„Die Luft hier stinkt nach Fabrik. Wir überlegen wegzuziehen.“', '„Mein Kind hustet ständig. Kann die Stadt nichts gegen den Smog tun?“', '„Graue Wäsche auf der Leine – danke, Industrie.“'],
+    'voice.crime': ['„Nachts traue ich mich hier nicht mehr allein auf die Straße.“', '„Schon wieder ein Einbruch in unserer Straße. Wo bleibt die Polizei?“', '„Mehr Streifen würden diesem Viertel guttun.“'],
+    'voice.traffic': ['„Jeden Morgen derselbe Stau. Ich komme ständig zu spät.“', '„So viele Autos – man hört die eigenen Gedanken nicht mehr.“', '„Diese Kreuzung ist der reinste Parkplatz.“'],
+    'voice.school': ['„Unsere Kinder fahren eine Stunde zur Schule. Wir brauchen eine hier!“', '„Eine Schule im Viertel wäre ein Traum.“', '„Ohne Schule ziehen bald alle Familien weg.“'],
+    'voice.jobs': ['„Ich suche seit Monaten Arbeit. Hier gibt es einfach nichts.“', '„Mehr Läden und Fabriken, bitte – wir wollen arbeiten!“', '„Mein Sohn pendelt in die Nachbarstadt. Schade eigentlich.“'],
+    'voice.housing': ['„Wir würden so gern nach {city} ziehen – aber es gibt keine Wohnungen.“', '„Die Mieten steigen und steigen. Baut mehr Wohnungen!“', '„Seit einem Jahr auf Wohnungssuche. Hoffnungslos.“'],
+    'voice.taxHigh': ['„Bei diesen Steuern bleibt kaum etwas übrig.“', '„Die Firma meines Mannes zieht wegen der Steuern weg.“', '„Steuern rauf, Laune runter.“'],
+    'voice.taxLow': ['„Niedrige Steuern – so lässt es sich leben!“', '„Endlich bleibt mal etwas vom Gehalt übrig.“', '„Gute Stadt, faire Steuern. Wir bleiben.“'],
+    'voice.power': ['„Schon wieder Stromausfall! Mein Kühlschrank taut ab.“', '„Ohne Strom läuft im Büro gar nichts.“', '„Die Stadt braucht dringend ein neues Kraftwerk.“'],
+    'voice.growth': ['„{city} wächst und wächst – herrlich!“', '„Jede Woche neue Nachbarn. Hier ist was los.“', '„Ich erkenne mein altes Viertel kaum wieder – im guten Sinn.“'],
+    'voice.park': ['„Der Park um die Ecke ist das Schönste an unserem Viertel.“', '„Morgens Joggen im Grünen – herrlich.“', '„Danke für die Parks! Die Kinder lieben sie.“'],
+    'voice.stadium': ['„Was für ein Spiel gestern im Stadion!“', '„Die ganze Stadt war im Stadion – Gänsehaut!“', '„Seit es das Stadion gibt, ist samstags richtig was los.“'],
+    'voice.landmark': ['„Unser Wahrzeichen ist auf jeder Postkarte – wir sind stolz!“', '„Touristen fotografieren jetzt unsere Stadt. Wer hätte das gedacht?“', '„Abends über die Stadt schauen – schöner geht’s nicht.“'],
+    'voice.clean': ['„Saubere Energie aus Sonne und Wind – so soll es sein.“', '„Keine Schornsteine, klare Luft. Danke!“', '„{city} zeigt, dass es ohne Kohle geht.“'],
+
+    // Hinweise, Klänge, Wetter
+    'ticker.jumpOv': 'Klicken, um zum Ort zu springen und die passende Ansicht einzublenden',
+    'toast.unique': '{b} gibt es schon – nur einmal pro Stadt.', 'toast.coast': '{b} muss direkt am Wasser stehen.',
+    'se.sound': 'Klänge', 'se.soundDesc': 'Baugeräusche und Stadtatmosphäre [M]',
+    'se.weather': 'Wetter', 'se.weatherDesc': 'gelegentlich Regen, im Winter Schnee',
+    'toast.soundOn': 'Klänge eingeschaltet.', 'toast.soundOff': 'Klänge ausgeschaltet.',
+    'season': ['Winter', 'Frühling', 'Sommer', 'Herbst'],
 
     'noscript': 'Heliotown benötigt JavaScript.'
   };
@@ -381,7 +429,8 @@
       '<li><kbd>V</kbd> 3D/2D view · <kbd>Z</kbd>/<kbd>X</kbd> (or <kbd>,</kbd>/<kbd>.</kbd>) rotate view</li>' +
       '<li><kbd>Q</kbd> Info · <kbd>B</kbd> Bulldoze · <kbd>R</kbd> Road · <kbd>L</kbd> Power line · <kbd>W</kbd> Residential · <kbd>G</kbd> Commercial · <kbd>I</kbd> Industrial · <kbd>Esc</kbd> cancel</li>' +
       '<li><kbd>Ctrl</kbd>+<kbd>S</kbd> quick save · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo last build action</li>' +
-      '<li><b>Right click</b>: put the tool away · <kbd>N</kbd> day-night cycle on/off</li></ul>' +
+      '<li><b>Right click</b>: put the tool away · <kbd>N</kbd> day-night cycle on/off · <kbd>M</kbd> sound on/off</li></ul>' +
+      '<h3>When something doesn\u2019t grow</h3><p>Click the tile with the Info tool: “Development” explains what is missing. Messages marked 📍 in the ticker take you straight to the problem when clicked.</p>' +
       '<h3>Saved games</h3><p>Everything is saved locally in your browser (automatically every game year). ' +
       'To take a city to another PC, export it as a file via 💾 and import it there.</p>' +
       '<h3>Language</h3><p>You can change the language in the main menu (☰).</p>',
@@ -396,6 +445,49 @@
     'guide.done': 'Well done! Your city is growing. Keep an eye on demand and budget.',
     'se.daynight': 'Day and night', 'se.daynightDesc': 'Time of day changes; windows and street lamps light up at night',
     'toast.dayNightOn': 'Day-night cycle switched on.', 'toast.dayNightOff': 'Day-night cycle switched off.',
+
+    'grp.landmarks': 'Landmarks',
+    'b.cityhall': 'City hall', 'b.cityhall.desc': 'The heart of city administration. Raises land value nearby. Only one per city, from 1,000 residents.',
+    'b.lighthouse': 'Lighthouse', 'b.lighthouse.desc': 'Coastal landmark with a rotating light at night. Must stand right next to water. Only one per city, from 2,500 residents.',
+    'b.tvtower': 'TV tower', 'b.tvtower.desc': 'Landmark visible from afar with a large land value bonus. Only one per city, from 8,000 residents.',
+    'pv.unique': 'already built – only one per city', 'pv.coast': 'must stand right next to water',
+
+    'gr.title': 'Development',
+    'gr.noRoad': 'No road within 3 tiles – nothing gets built without access.',
+    'gr.noPower': 'No power – connect the zone to the power grid.',
+    'gr.max': 'Highest development level reached.',
+    'gr.lv': 'Land value {have} is too low. From {need}, this becomes: {lvl}. Parks, water, schools and less pollution raise it.',
+    'gr.pop': 'The city is still too small. From {n} residents, this becomes: {lvl}.',
+    'gr.demandR': 'Little demand for housing – jobs are missing.',
+    'gr.demandC': 'Little demand for shops and offices – customers are missing.',
+    'gr.demandI': 'Little demand for industry – workers are missing.',
+    'gr.pollution': 'The air is bad – families avoid this area.',
+    'gr.crime': 'High crime slows development – a police station helps.',
+    'gr.tax': 'A {n}% tax rate slows growth.',
+    'gr.ok': 'All set – construction will start soon.',
+
+    'voice.prefix': 'Citizen',
+    'voice.pollution': ['"The air here smells like a factory. We are thinking of moving away."', '"My child coughs all the time. Can\'t the city do something about the smog?"', '"Grey laundry on the line – thanks, industry."'],
+    'voice.crime': ['"I no longer dare to walk the streets alone at night."', '"Another break-in on our street. Where are the police?"', '"More patrols would do this neighbourhood good."'],
+    'voice.traffic': ['"Same traffic jam every morning. I\'m always late."', '"So many cars – you can\'t hear yourself think."', '"This junction is basically a car park."'],
+    'voice.school': ['"Our kids travel an hour to school. We need one here!"', '"A school in the neighbourhood would be a dream."', '"Without a school, families will soon move away."'],
+    'voice.jobs': ['"I\'ve been looking for work for months. There\'s simply nothing here."', '"More shops and factories, please – we want to work!"', '"My son commutes to the next town. Such a shame."'],
+    'voice.housing': ['"We\'d love to move to {city} – but there are no homes."', '"Rents keep going up. Build more housing!"', '"A year of house hunting. Hopeless."'],
+    'voice.taxHigh': ['"With taxes like these, there\'s hardly anything left."', '"My husband\'s company is moving away because of the taxes."', '"Taxes up, mood down."'],
+    'voice.taxLow': ['"Low taxes – this is the life!"', '"Finally some of my salary is left over."', '"Good city, fair taxes. We\'re staying."'],
+    'voice.power': ['"Another power cut! My fridge is defrosting."', '"Nothing works at the office without power."', '"The city urgently needs a new power plant."'],
+    'voice.growth': ['"{city} keeps on growing – wonderful!"', '"New neighbours every week. Something\'s happening here."', '"I hardly recognise my old neighbourhood – in a good way."'],
+    'voice.park': ['"The park around the corner is the best thing about our neighbourhood."', '"Morning jogs in the green – lovely."', '"Thanks for the parks! The kids love them."'],
+    'voice.stadium': ['"What a match at the stadium yesterday!"', '"The whole city was at the stadium – goosebumps!"', '"Since the stadium opened, Saturdays are buzzing."'],
+    'voice.landmark': ['"Our landmark is on every postcard – we\'re proud!"', '"Tourists are photographing our city now. Who\'d have thought?"', '"Looking over the city in the evening – it doesn\'t get better."'],
+    'voice.clean': ['"Clean energy from sun and wind – that\'s how it should be."', '"No chimneys, clear air. Thank you!"', '"{city} shows it can be done without coal."'],
+
+    'ticker.jumpOv': 'Click to jump to the location and show the matching view',
+    'toast.unique': '{b} already exists – only one per city.', 'toast.coast': '{b} must stand right next to water.',
+    'se.sound': 'Sound', 'se.soundDesc': 'Building sounds and city ambience [M]',
+    'se.weather': 'Weather', 'se.weatherDesc': 'occasional rain, snow in winter',
+    'toast.soundOn': 'Sound switched on.', 'toast.soundOff': 'Sound switched off.',
+    'season': ['Winter', 'Spring', 'Summer', 'Autumn'],
 
     'noscript': 'Heliotown requires JavaScript.'
   };

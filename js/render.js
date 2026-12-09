@@ -384,6 +384,30 @@
         }
         break;
       }
+      case 'cityhall': {
+        ctx.fillStyle = '#d8d2c2'; ctx.fillRect(px, py, S, S);
+        box(px + S * 0.1, py + S * 0.2, S * 0.8, S * 0.55, S * 0.22, '#8f7f6a', '#ece4d0');
+        ctx.fillStyle = '#f6f0e2';
+        for (let k = 0; k < 6; k++) ctx.fillRect(px + S * (0.2 + k * 0.11), py + S * 0.75 - S * 0.14, Math.max(1, S * 0.03), S * 0.14);
+        circle(px + S / 2, py + S * 0.28, S * 0.1, '#5f8f77');
+        label('🏛', px + S / 2, py + S * 0.5, S * 0.2, '#fff');
+        break;
+      }
+      case 'lighthouse': {
+        const cx = px + ts / 2, cy = py + ts / 2;
+        circle(cx, cy, ts * 0.32, '#a39d92');
+        circle(cx, cy, ts * 0.22, '#f4f4f0');
+        circle(cx, cy, ts * 0.14, '#c0392b');
+        circle(cx, cy, ts * 0.07, '#ffe48a');
+        break;
+      }
+      case 'tvtower': {
+        ctx.fillStyle = '#cfcfc8'; ctx.fillRect(px, py, S, S);
+        box(px + S * 0.15, py + S * 0.2, S * 0.7, S * 0.65, S * 0.08, '#9aa1a8', '#c9cdd1');
+        circle(px + S / 2, py + S / 2, S * 0.2, '#b8bec4');
+        circle(px + S / 2, py + S / 2, S * 0.08, '#d63a2c');
+        break;
+      }
       case 'stadium': {
         const cx = px + S / 2, cy = py + S / 2;
         ctx.fillStyle = 'rgba(0,0,0,0.22)';

@@ -13,6 +13,8 @@
   // TW2/TH2: halbe Kachelbreite/-höhe, ZS: Pixel je Höheneinheit, ZK: Höhenfaktor (Bauanimation)
   // NIGHT: 0 = Tag … 1 = Nacht, NL: Nachtstufe 0..8 für den Farb-Cache
   let TW2 = 32, TH2 = 16, ZS = 36, ZK = 1, S = null, NIGHT = 0, NL = 0, D1 = true, D2 = true;
+  // SEASON: 0 Winter, 1 Frühling, 2 Sommer, 3 Herbst; WET: Straßen nass (Regen)
+  let SEASON = 2, WET = false;
 
   R.init = function (c) {
     canvas = c;
@@ -107,6 +109,7 @@
     R.rot = (R.rot + dir + 4) % 4;
     R.centerOn(c[0], c[1]);
   };
+  R.debugAgents = s => agentsOf.get(s); // nur für Tests
   R.viewportCorners = function (s) {
     return [[0, 0], [R.cw, 0], [R.cw, R.ch], [0, R.ch]].map(p => R.screenToMapF(s, p[0], p[1]));
   };
@@ -137,6 +140,15 @@
   }
   const GRASS = ['#69a644', '#6dab47', '#72b04a', '#76b44d', '#7bb850', '#80bc54', '#86bf58', '#8cc25c'];
   const WATER = ['#3079c2', '#57a8e2', '#4596da', '#3a88d0', '#3079c2'];
+  const GRASS_W = ['#dfe6ec', '#e3e9ef', '#e6ecf1', '#e9eef3', '#ecf0f4', '#eef2f6', '#f0f4f7', '#f2f5f8'];
+  const GRASS_S = ['#6cae45', '#71b348', '#76b84c', '#7bbc4f', '#80c053', '#86c457', '#8bc75b', '#91ca5f'];
+  const GRASS_A = ['#8b9a48', '#91a04b', '#97a54e', '#9caa52', '#a2ae56', '#a8b25a', '#acb55e', '#b1b962'];
+  const grassOf = tone => (SEASON === 0 ? GRASS_W : SEASON === 1 ? GRASS_S : SEASON === 3 ? GRASS_A : GRASS)[tone];
+  const SNOW = '#eef2f6';
+  // Dachfarbe: im Winter verschneit (nur echte Dächer, nicht Autos oder Container)
+  const roofCol = (c, z) => (SEASON === 0 && z > 0.2 ? SNOW : c);
+  const AUTUMN = ['#d9822b', '#c0392b', '#e5a823', '#b5651d', '#9c8a2b'];
+  const BLOSSOM = ['#f2a7c3', '#f7e3ec', '#eeb5cf'];
   const SAND = '#dccf9a';
   const TREE = ['#2f7d38', '#3b8e3f', '#2b7033', '#469a43'];
   const PINE = ['#1f5b33', '#256a39', '#1b5230'];
@@ -250,13 +262,13 @@
       quadRaw(wx + w, wy, 0, wx + w, wy + d, 0, wx + w, wy + d, b, wx + w, wy, b, 'rgba(0,0,0,0.16)');
       quadRaw(wx, wy + d, 0, wx + w, wy + d, 0, wx + w, wy + d, b, wx, wy + d, b, 'rgba(0,0,0,0.13)');
     }
-    quad(wx, wy, z1, wx + w, wy, z1, wx + w, wy + d, z1, wx, wy + d, z1, top, 1.05);
+    quad(wx, wy, z1, wx + w, wy, z1, wx + w, wy + d, z1, wx, wy + d, z1, roofCol(top, z1), 1.05);
   }
   // Flachdach mit Attika (umlaufender Rand)
   function roofBox(wx, wy, w, d, z0, h, top, wall, noShadow) {
     box(wx, wy, w, d, z0, h, wall, wall, noShadow);
-    if (D1) { const e = Math.min(0.05, w * 0.12); flat(wx + e, wy + e, w - 2 * e, d - 2 * e, z0 + h + 0.001, top, 0.98); }
-    else flat(wx, wy, w, d, z0 + h + 0.001, top);
+    if (D1) { const e = Math.min(0.05, w * 0.12); flat(wx + e, wy + e, w - 2 * e, d - 2 * e, z0 + h + 0.001, roofCol(top, z0 + h), 0.98); }
+    else flat(wx, wy, w, d, z0 + h + 0.001, roofCol(top, z0 + h));
   }
   // Einzelfenster auf beiden sichtbaren Wänden
   function windows(wx, wy, w, d, z0, h, glass, floorH, seed) {
@@ -316,6 +328,7 @@
   // Haus mit Satteldach; alongX: First verläuft entlang x
   function gable(wx, wy, w, d, h, rh, roof, wall, alongX) {
     shadow(wx, wy, w, d, h + rh);
+    roof = roofCol(roof, h);
     const zr = h + rh;
     quad(wx + w, wy, 0, wx + w, wy + d, 0, wx + w, wy + d, h, wx + w, wy, h, wall, 0.7);
     quad(wx, wy + d, 0, wx + w, wy + d, 0, wx + w, wy + d, h, wx, wy + d, h, wall, 0.92);
@@ -343,6 +356,7 @@
     }
   }
   function pyramid(wx, wy, w, d, z, h, color) {
+    color = roofCol(color, z);
     const ax = wx + w / 2, ay = wy + d / 2, az = z + h;
     tri(wx, wy, z, wx, wy + d, z, ax, ay, az, color, 1.08);
     tri(wx, wy + d, z, wx + w, wy + d, z, ax, ay, az, color, 0.95);
@@ -384,11 +398,30 @@
         ctx.beginPath(); ctx.moveTo(x - hw, y0); ctx.lineTo(x + hw, y0); ctx.lineTo(x, y1); ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(0,0,0,0.14)';
         ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + hw, y0); ctx.lineTo(x, y1); ctx.closePath(); ctx.fill();
+        if (SEASON === 0) {
+          // Schnee auf den Zweigen
+          const ys = y1 + (y0 - y1) * 0.42;
+          ctx.fillStyle = col(SNOW);
+          ctx.beginPath(); ctx.moveTo(x - hw * 0.58, ys); ctx.lineTo(x + hw * 0.3, ys); ctx.lineTo(x, y1); ctx.closePath(); ctx.fill();
+        }
       }
     } else {
-      const c = TREE[seed % 4], cy = PY(wx, wy, h);
+      const cy = PY(wx, wy, h);
       ctx.strokeStyle = col('#5b3e24'); ctx.lineWidth = Math.max(1, r * 0.22);
       ctx.beginPath(); ctx.moveTo(x, yb); ctx.lineTo(x, cy); ctx.stroke();
+      if (SEASON === 0) {
+        // kahler Laubbaum mit etwas Schnee
+        ctx.lineWidth = Math.max(0.8, r * 0.1);
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = -Math.PI / 2 + (k - 1.5) * 0.55, l = r * (0.75 + 0.25 * ((seed + k) % 2));
+          ctx.moveTo(x, cy + r * 0.25); ctx.lineTo(x + Math.cos(a) * l, cy + r * 0.25 + Math.sin(a) * l);
+        }
+        ctx.stroke();
+        if (D1) { ctx.fillStyle = col(SNOW); ctx.beginPath(); ctx.ellipse(x, cy - r * 0.35, r * 0.45, r * 0.16, 0, 0, Math.PI * 2); ctx.fill(); }
+        return;
+      }
+      const c = SEASON === 3 ? AUTUMN[seed % 5] : SEASON === 1 && seed % 3 === 0 ? BLOSSOM[seed % 3] : TREE[seed % 4];
       ctx.fillStyle = col(c, 0.78); ctx.beginPath(); ctx.arc(x + r * 0.16, cy + r * 0.12, r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = col(c); ctx.beginPath(); ctx.arc(x - r * 0.1, cy - r * 0.15, r * 0.84, 0, Math.PI * 2); ctx.fill();
       if (D1) { ctx.fillStyle = col(c, 1.22); ctx.beginPath(); ctx.arc(x - r * 0.3, cy - r * 0.38, r * 0.42, 0, Math.PI * 2); ctx.fill(); }
@@ -462,14 +495,14 @@
   function drawRoad(s, x, y, rx, ry) {
     const water = s.terrain[y * s.W + x] === T.WATER;
     const conn = roadConn(s, x, y), n = conn[0] + conn[1] + conn[2] + conn[3];
-    const z = water ? 0.18 : 0.004, m = 0.14, A = '#4b4f55';
+    const z = water ? 0.18 : 0.004, m = 0.14, A = WET ? '#383c42' : '#4b4f55';
     if (water) {
       box(rx + 0.42, ry + 0.42, 0.16, 0.16, -0.25, 0.43, '#8a8a85', '#8a8a85', true);
       quad(rx + 1, ry, z - 0.05, rx + 1, ry + 1, z - 0.05, rx + 1, ry + 1, z, rx + 1, ry, z, '#8f897e', 0.7);
       quad(rx, ry + 1, z - 0.05, rx + 1, ry + 1, z - 0.05, rx + 1, ry + 1, z, rx, ry + 1, z, '#8f897e', 0.9);
     }
     if (TW2 < 7) { flat(rx, ry, 1, 1, z, A); return; }
-    flat(rx, ry, 1, 1, z, water ? '#c2bcb0' : '#b7b9b4');           // Gehsteig / Brückenrand
+    flat(rx, ry, 1, 1, z, water ? '#c2bcb0' : SEASON === 0 ? '#d9dee2' : WET ? '#9a9c98' : '#b7b9b4');           // Gehsteig / Brückenrand
     const z1 = z + 0.001;
     flat(rx + m, ry + m, 1 - 2 * m, 1 - 2 * m, z1, A);
     if (conn[0]) flat(rx, ry + m, m, 1 - 2 * m, z1, A);
@@ -481,6 +514,7 @@
       if (!conn[1]) quad(rx + 1, ry, z, rx + 1, ry + 1, z, rx + 1, ry + 1, z + rh, rx + 1, ry, z + rh, '#c9c3b8');
       if (!conn[3]) quad(rx, ry + 1, z, rx + 1, ry + 1, z, rx + 1, ry + 1, z + rh, rx, ry + 1, z + rh, '#ddd7cc');
     }
+    if (WET && D1) flatRaw(rx + 0.3 + SC.hash(x * 7 + y) * 0.3, ry + 0.3 + SC.hash(x + y * 5) * 0.3, 0.16, 0.1, z1 + 0.0005, 'rgba(170,195,225,0.25)'); // Pfütze
     if (TW2 < 12) return;
     const z2 = z + 0.002, lw = 0.03, Y = '#e9d27a', Wt = '#e6e6e2';
     const alongX = (conn[0] || conn[1]) && !(conn[2] || conn[3]), alongY = (conn[2] || conn[3]) && !(conn[0] || conn[1]);
@@ -516,11 +550,11 @@
         }
       }
     } else {
-      let c = GRASS[g.tone[i]], f = 1;
+      let c = grassOf(g.tone[i]), f = 1;
       if (k === K.ZONE && s.lvl[i] > 0 && s.zone[i] !== 1) c = s.zone[i] === 2 ? '#bcbfc1' : '#a8a296';
       else if (k === K.BUILDING) {
         const bt = SC.BTYPES[s.lvl[i]];
-        c = bt && (bt.key === 'park' || bt.key === 'wind') ? '#86c45a' : bt && bt.key === 'solar' ? '#7fb657' : bt && bt.key === 'coal' ? '#8f8c84' : '#c0bfb7';
+        c = bt && (bt.key === 'park' || bt.key === 'wind' || bt.key === 'lighthouse') ? (SEASON === 0 ? SNOW : '#86c45a') : bt && bt.key === 'solar' ? (SEASON === 0 ? SNOW : '#7fb657') : bt && bt.key === 'coal' ? '#8f8c84' : '#c0bfb7';
       } else if (k === K.RUBBLE) c = '#8a7660';
       else if (k === K.EMPTY && ter === T.TREES) f = 0.93;
       flat(rx, ry, 1, 1, 0, c, f);
@@ -588,24 +622,204 @@
         glow(rx + 0.3, ry + 0.3, z, 1.1, 0.5, 0.5);
       } else circleAt(lx, ly, z + H, Math.max(1.2, TW2 / 18), '#e4e4dc');
     }
-    // Verkehr
-    const tr = s.traffic[i];
-    if (tr < 15 || TW2 < 12 || ns === ew) return;
-    const count = tr > 110 ? 3 : tr > 50 ? 2 : 1;
-    for (let c = 0; c < count; c++) {
-      let ph = (t * 0.00025 * (1 + SC.hash(i * 3 + c)) + SC.hash(i * 11 + c)) % 1;
-      const lane = c % 2;
-      if (lane) ph = 1 - ph;
-      const off = lane ? 0.33 : 0.67;
-      const mx = ew ? x + ph : x + off, my = ew ? y + off : y + ph;
-      const [wx, wy] = rotF(s, mx, my);
-      const cc = CARS[(SC.hash(i * 17 + c) * CARS.length) | 0];
-      const [a] = rotDelta(ew ? 1 : 0, ew ? 0 : 1);
-      const lx = a !== 0 ? 0.24 : 0.12, ly = a !== 0 ? 0.12 : 0.24;
-      box(wx - lx / 2, wy - ly / 2, lx, ly, z, 0.07, cc, cc, true);
-      if (D2) box(wx - lx * 0.28, wy - ly * 0.28, lx * 0.56, ly * 0.56, z + 0.07, 0.05, '#2b3a4a', '#3d5066', true);
-      if (NIGHT > 0.3) glow(wx, wy, z + 0.05, 0.2, 0.45);
+    // Fußgänger auf dem Gehsteig neben bebauten Zonen (tagsüber, nicht bei Regen)
+    if (D2 && !water && NIGHT < 0.7 && !WET) {
+      let busy = 0;
+      for (const [dx, dy] of DIRS) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < s.W && yy < s.H) { const j = yy * s.W + xx; if (s.kind[j] === K.ZONE && s.lvl[j] > 0 && s.zone[j] !== 3) busy += s.lvl[j]; }
+      }
+      const n = busy >= 4 ? 2 : busy >= 1 ? 1 : 0;
+      for (let k = 0; k < n; k++) {
+        const h = SC.hash(i * 31 + k), dir = k % 2 ? 1 : -1;
+        let ph = (t * 0.00005 * (0.7 + h) + h) % 1;
+        if (dir < 0) ph = 1 - ph;
+        const side = (i + k) % 4, e = 0.06;
+        const u = side === 0 ? rx + e : side === 1 ? rx + 1 - e : rx + ph, v = side === 2 ? ry + e : side === 3 ? ry + 1 - e : ry + ph;
+        const px = PX(u, v), py = PY(u, v, z), hh = ZS * 0.13;
+        ctx.strokeStyle = col(['#c0392b', '#2c3e50', '#27ae60', '#8e44ad', '#e67e22', '#34495e'][(h * 6) | 0]);
+        ctx.lineWidth = Math.max(1.2, TW2 / 22);
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - hh); ctx.stroke();
+        ctx.fillStyle = col('#e8c19a'); ctx.beginPath(); ctx.arc(px, py - hh - TW2 / 40, Math.max(1, TW2 / 30), 0, Math.PI * 2); ctx.fill();
+      }
     }
+  }
+
+  // ---------- Bewegte Objekte: Autos, Boote, Feuerwehr, Wolken ----------
+  // Je Spielstand ein eigener Satz; Autos fahren über das Straßennetz und biegen an Kreuzungen ab.
+  const agentsOf = new WeakMap();
+  function agents(s, g) {
+    let a = agentsOf.get(s);
+    if (!a) {
+      a = { cars: [], boats: [], trucks: new Map(), clouds: [], last: 0, roads: [], water: [], rev: -1, target: 0, retarget: 0 };
+      const rnd = SC.mulberry32((s.seed || 1) + 7);
+      for (let k = 0; k < 8; k++) a.clouds.push({ x: rnd() * s.W, y: rnd() * s.H, r: 2.5 + rnd() * 3.5, seed: k });
+      agentsOf.set(s, a);
+    }
+    if (a.rev !== g.rev) {
+      a.rev = g.rev; a.roads = []; a.water = [];
+      for (let i = 0; i < s.N; i++) {
+        if (SC.isRoad(s.kind[i])) a.roads.push(i);
+        else if (s.terrain[i] === T.WATER && g.wdist[i] >= 3) a.water.push(i);
+      }
+    }
+    return a;
+  }
+  const opp = d => d ^ 1; // DIRS: 0 +x, 1 −x, 2 +y, 3 −y
+  function roadDirs(s, i) {
+    const x = i % s.W, y = (i / s.W) | 0, out = [];
+    for (let d = 0; d < 4; d++) if (roadAt(s, x + DIRS[d][0], y + DIRS[d][1])) out.push(d);
+    return out;
+  }
+  function nextDir(s, i, din) {
+    const ds = roadDirs(s, i);
+    if (!ds.length) return -1;
+    const opts = ds.filter(d => d !== opp(din));
+    if (!opts.length) return opp(din);
+    let total = 0;
+    const w = opts.map(d => { const v = d === din ? 3 : 1; total += v; return v; });
+    let r = Math.random() * total;
+    for (let k = 0; k < opts.length; k++) { r -= w[k]; if (r <= 0) return opts[k]; }
+    return opts[0];
+  }
+  function spawnCar(s, a) {
+    for (let tries = 0; tries < 8; tries++) {
+      const i = a.roads[(Math.random() * a.roads.length) | 0];
+      if (Math.random() > s.traffic[i] / 160 + 0.15) continue;
+      const ds = roadDirs(s, i);
+      if (!ds.length) continue;
+      const d = ds[(Math.random() * ds.length) | 0];
+      a.cars.push({ i, din: d, dout: d, p: Math.random(), sp: 0.7 + Math.random() * 0.5, c: CARS[(Math.random() * CARS.length) | 0] });
+      return;
+    }
+  }
+  function stepAgents(s, g, a, t, ui) {
+    const real = a.last ? Math.min(100, t - a.last) / 1000 : 0;
+    a.last = t;
+    const run = ui.speed > 0 && !ui.dialogOpen;
+    const dt = run ? real * [0, 1, 1.5, 2][ui.speed] : 0;
+    // Wolken ziehen auch in der Pause langsam weiter
+    for (const c of a.clouds) {
+      c.x += real * 0.35; c.y += real * 0.12;
+      if (c.x > s.W + 6) c.x -= s.W + 12;
+      if (c.y > s.H + 6) c.y -= s.H + 12;
+    }
+    // Zahl der Autos nach Verkehr
+    if (t > a.retarget) {
+      a.retarget = t + 2000;
+      let sum = 0;
+      for (const i of a.roads) sum += s.traffic[i];
+      a.target = s.stats.pop > 0 ? Math.min(450, Math.round(sum / 55 + a.roads.length / 30), Math.round(a.roads.length * 0.6)) : 0;
+    }
+    if (a.cars.length < a.target && a.roads.length) for (let k = 0; k < 20 && a.cars.length < a.target; k++) spawnCar(s, a);
+    const W = s.W;
+    for (let n = a.cars.length - 1; n >= 0; n--) {
+      const c = a.cars[n];
+      c.p += dt * c.sp;
+      let dead = !SC.isRoad(s.kind[c.i]);
+      while (!dead && c.p >= 1) {
+        c.p -= 1;
+        const x = c.i % W + DIRS[c.dout][0], y = ((c.i / W) | 0) + DIRS[c.dout][1];
+        if (!roadAt(s, x, y) || (a.cars.length > a.target * 1.15 && Math.random() < 0.3)) { dead = true; break; }
+        c.i = y * W + x; c.din = c.dout;
+        c.dout = nextDir(s, c.i, c.din);
+        if (c.dout < 0) dead = true;
+      }
+      if (dead) a.cars.splice(n, 1);
+    }
+    // Boote auf größeren Gewässern
+    const boatTarget = Math.min(10, Math.floor(a.water.length / 160));
+    if (a.boats.length < boatTarget && a.water.length) {
+      const i = a.water[(Math.random() * a.water.length) | 0];
+      a.boats.push({ x: i % W + 0.5, y: ((i / W) | 0) + 0.5, d: (Math.random() * 4) | 0, sp: 0.25 + Math.random() * 0.2, sail: Math.random() < 0.5, c: BOXES[(Math.random() * 5) | 0] });
+    }
+    if (a.boats.length > boatTarget) a.boats.length = boatTarget;
+    const deep = (x, y) => { const xx = Math.floor(x), yy = Math.floor(y); return xx >= 0 && yy >= 0 && xx < W && yy < s.H && s.terrain[yy * W + xx] === T.WATER && g.wdist[yy * W + xx] >= 2; };
+    for (const b of a.boats) {
+      const [dx, dy] = DIRS[b.d];
+      if (!deep(b.x + dx * 0.8, b.y + dy * 0.8) || Math.random() < dt * 0.05) {
+        const opts = [0, 1, 2, 3].filter(d => d !== opp(b.d) && deep(b.x + DIRS[d][0] * 0.8, b.y + DIRS[d][1] * 0.8));
+        b.d = opts.length ? opts[(Math.random() * opts.length) | 0] : opp(b.d);
+      } else { b.x += dx * b.sp * dt; b.y += dy * b.sp * dt; }
+    }
+    // Feuerwehr: je Brand ein Einsatzfahrzeug von der nächsten Wache, wenn eine in Reichweite ist
+    // Fahrzeug fährt auch nach dem Löschen noch ans Ziel und bleibt dann kurz stehen
+    for (const [fi, tr] of a.trucks) {
+      if (s.fire[fi]) continue;
+      if (!tr.done) tr.done = t;
+      const arrived = !tr.path || (t - tr.t0) / 1000 * 3.2 >= tr.path.length - 1;
+      if (arrived && t - Math.max(tr.done, tr.t0 + (tr.path ? tr.path.length : 0) / 3.2 * 1000) > 4000) a.trucks.delete(fi);
+    }
+    for (const fi of s.burning) {
+      if (!s.fire[fi] || a.trucks.has(fi) || s.cov.fire[fi] < 0.15) continue;
+      a.trucks.set(fi, { path: truckPath(s, fi), t0: t });
+    }
+  }
+  // Kürzester Weg über Straßen von der nächstgelegenen Feuerwache zum Brand (Breitensuche)
+  function truckPath(s, fi) {
+    const W = s.W, fx = fi % W, fy = (fi / W) | 0;
+    let best = null, bd = Infinity;
+    for (const b of s.buildings) {
+      if (SC.BTYPES[b.t].key !== 'fire') continue;
+      const d = Math.hypot(b.x + 1 - fx, b.y + 1 - fy);
+      if (d < bd) { bd = d; best = b; }
+    }
+    if (!best) return null;
+    const prev = new Int32Array(s.N).fill(-2), q = [];
+    for (let y = best.y - 1; y <= best.y + 2; y++)
+      for (let x = best.x - 1; x <= best.x + 2; x++)
+        if (roadAt(s, x, y) && prev[y * W + x] === -2) { prev[y * W + x] = -1; q.push(y * W + x); }
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % W, y = (i / W) | 0;
+      if (Math.max(Math.abs(x - fx), Math.abs(y - fy)) <= 2) {
+        const path = [];
+        for (let j = i; j !== -1; j = prev[j]) path.push(j);
+        return path.reverse();
+      }
+      for (const [dx, dy] of DIRS) {
+        const xx = x + dx, yy = y + dy;
+        if (roadAt(s, xx, yy) && prev[yy * W + xx] === -2) { prev[yy * W + xx] = i; q.push(yy * W + xx); }
+      }
+    }
+    return null;
+  }
+  // Position eines Fahrzeugs (Kartenkoordinaten) auf seiner Kachel, Rechtsverkehr
+  function carPos(s, c) {
+    const x = c.i % s.W + 0.5, y = ((c.i / s.W) | 0) + 0.5;
+    const di = DIRS[c.din], dout = DIRS[c.dout], p = c.p;
+    const v = p < 0.5 ? di : dout, along = p - 0.5;
+    const u = SC.clamp((p - 0.32) / 0.36, 0, 1), k = u * u * (3 - 2 * u);
+    const ox = -di[1] * (1 - k) + -dout[1] * k, oy = di[0] * (1 - k) + dout[0] * k;
+    return [x + v[0] * along + ox * 0.18, y + v[1] * along + oy * 0.18, v];
+  }
+  function drawVehicle(s, mx, my, v, z, color, kind, t, seed) {
+    const [wx, wy] = rotF(s, mx, my);
+    const [a] = rotDelta(v[0], v[1]);
+    const L = kind === 'truck' ? 0.34 : 0.24, Wd = kind === 'truck' ? 0.14 : 0.12;
+    const lx = a !== 0 ? L : Wd, ly = a !== 0 ? Wd : L;
+    box(wx - lx / 2, wy - ly / 2, lx, ly, z, kind === 'truck' ? 0.11 : 0.07, color, color, true);
+    if (kind === 'truck') {
+      const on = ((t / 180) | 0) % 2;
+      circleAt(wx, wy, z + 0.14, Math.max(1.4, TW2 / 14), on ? '#2f7dff' : '#ff3b30');
+      glow(wx, wy, z + 0.14, 0.5, 0.9);
+      if (TW2 >= 10) { ctx.fillStyle = on ? 'rgba(60,140,255,0.55)' : 'rgba(255,60,50,0.55)'; ctx.beginPath(); ctx.arc(PX(wx, wy), PY(wx, wy, z + 0.14), TW2 * 0.3, 0, Math.PI * 2); ctx.fill(); }
+    } else if (D2) box(wx - lx * 0.28, wy - ly * 0.28, lx * 0.56, ly * 0.56, z + 0.07, 0.05, '#2b3a4a', '#3d5066', true);
+    if (NIGHT > 0.3) glow(wx + v[0] * 0.15, wy + v[1] * 0.15, z + 0.05, 0.22, 0.5);
+  }
+  function drawBoat(s, b, t) {
+    const [wx, wy] = rotF(s, b.x, b.y);
+    const v = DIRS[b.d], [a, bb] = rotDelta(v[0], v[1]);
+    const lx = a !== 0 ? 0.36 : 0.14, ly = a !== 0 ? 0.14 : 0.36;
+    // Kielwasser
+    ctx.globalAlpha *= 0.5;
+    flatRaw(wx - lx / 2 - a * 0.3, wy - ly / 2 - bb * 0.3, lx, ly, 0.004, 'rgba(255,255,255,0.6)');
+    ctx.globalAlpha /= 0.5;
+    box(wx - lx / 2, wy - ly / 2, lx, ly, 0.005, 0.06, '#f4f4f0', b.c, true);
+    if (b.sail) {
+      ctx.fillStyle = col('#ffffff', 1.02);
+      ctx.beginPath(); ctx.moveTo(PX(wx, wy), PY(wx, wy, 0.07)); ctx.lineTo(PX(wx, wy), PY(wx, wy, 0.55)); ctx.lineTo(PX(wx - a * 0.16 + bb * 0.0, wy - bb * 0.16), PY(wx - a * 0.16, wy - bb * 0.16, 0.08)); ctx.closePath(); ctx.fill();
+    } else box(wx - lx * 0.2, wy - ly * 0.2, lx * 0.4, ly * 0.4, 0.065, 0.07, '#dfe4ea', '#9fb3c8', true);
+    if (NIGHT > 0.3) glow(wx, wy, 0.15, 0.25, 0.7);
   }
 
   const ZH = [0, 0.45, 0.85, 2.3];
@@ -676,7 +890,7 @@
         roofBox(rx + 0.2, ry + 0.2, 0.6, 0.6, 0.22, h, '#8f9399', wall, true);
         windows(rx + 0.2, ry + 0.2, 0.6, 0.6, 0.22, h, '#5d7894', 0.16, i);
         if (D2) for (let r = 1; r * 0.32 < h; r++) quad(rx + 0.2, ry + 0.805, 0.22 + r * 0.32 - 0.02, rx + 0.8, ry + 0.805, 0.22 + r * 0.32 - 0.02, rx + 0.8, ry + 0.805, 0.22 + r * 0.32 + 0.012, rx + 0.2, ry + 0.805, 0.22 + r * 0.32 + 0.012, '#f2efe8');
-        if (v & 1) { flat(rx + 0.28, ry + 0.28, 0.44, 0.44, 0.224 + h, '#6fae4c'); if (D1) circleAt(rx + 0.5, ry + 0.5, 0.3 + h, TW2 * 0.07, TREE[1]); }
+        if (v & 1) { flat(rx + 0.28, ry + 0.28, 0.44, 0.44, 0.224 + h, roofCol('#6fae4c', 1)); if (D1) circleAt(rx + 0.5, ry + 0.5, 0.3 + h, TW2 * 0.07, TREE[1]); }
         else { box(rx + 0.34, ry + 0.34, 0.3, 0.3, 0.22 + h, 0.12, roof, roof, true); if (D2) cyl(rx + 0.68, ry + 0.32, 0.06, 0.22 + h, 0.14, '#b9bec4', '#a9aeb4'); }
       }
     } else if (z === 2) {
@@ -913,6 +1127,76 @@
         if (NIGHT > 0.3) glow(rx + 0.5, ry + 0.5, 0.2, 0.5, 0.45);
         break;
       }
+      case 'cityhall': {
+        flat(rx + 0.05, ry + 0.05, 1.9, 1.9, 0.004, '#d8d2c2');
+        box(rx + 0.15, ry + 0.25, 1.7, 1.25, 0, 0.08, '#cfc7b3', '#bdb4a0');
+        roofBox(rx + 0.2, ry + 0.3, 1.6, 1.1, 0.08, 0.6, '#8f7f6a', '#ece4d0', true);
+        shadow(rx + 0.2, ry + 0.3, 1.6, 1.1, 1.4);
+        windows(rx + 0.2, ry + 0.3, 1.6, 1.1, 0.08, 0.6, '#5d7894', 0.3, b.x * 3);
+        // Säulenvorbau mit Giebel an der Vorderseite
+        if (D1) {
+          const fy = ry + 1.4, z0 = 0.08, z1 = 0.6;
+          box(rx + 0.55, fy, 0.9, 0.14, z0, 0.04, '#e9e1cd', '#d6ceba', true);
+          for (let k = 0; k < 6; k++) box(rx + 0.58 + k * 0.155, fy + 0.04, 0.05, 0.05, z0 + 0.04, z1 - z0 - 0.04, '#f2ecdc', '#f6f0e2', true);
+          box(rx + 0.55, fy, 0.9, 0.14, z1, 0.06, '#e9e1cd', '#e0d8c4', true);
+          tri(rx + 0.55, fy + 0.14, z1 + 0.06, rx + 1.45, fy + 0.14, z1 + 0.06, rx + 1.0, fy + 0.14, z1 + 0.3, '#efe7d3', 0.95);
+          for (let k = 0; k < 3; k++) box(rx + 0.6, fy + 0.14 + k * 0.05, 0.8, 0.05, 0, 0.06 - k * 0.02, '#d5cdb9', '#c9c1ad', true);
+        }
+        // Turm mit Uhr und Kuppel
+        box(rx + 0.8, ry + 0.6, 0.4, 0.4, 0.68, 0.7, '#8f7f6a', '#e6ddc8', true);
+        if (D1) { ellipseAt(rx + 1.0, ry + 1.0, 1.15, 0.07, '#fdfbf4'); line(rx + 1.0, ry + 1.0, 1.15, rx + 1.0, ry + 1.0, 1.21, '#333', 1); }
+        cyl(rx + 1.0, ry + 0.8, 0.16, 1.38, 0.1, '#5f8f77', '#e6ddc8');
+        ellipseAt(rx + 1.0, ry + 0.8, 1.52, 0.15, '#5f8f77', 1.05);
+        line(rx + 1.0, ry + 0.8, 1.55, rx + 1.0, ry + 0.8, 1.95, '#cfcfcf', 1);
+        ctx.fillStyle = col('#d63a2c'); ctx.fillRect(PX(rx + 1.0, ry + 0.8), PY(rx + 1.0, ry + 0.8, 1.95), TW2 * 0.24, TW2 * 0.13);
+        smallTree(rx + 0.15, ry + 1.85, 0.13, 0, v); smallTree(rx + 1.85, ry + 1.85, 0.13, 0, v + 1);
+        if (NIGHT > 0.3) { glow(rx + 1.0, ry + 1.5, 0.4, 1.0, 0.6); glow(rx + 1.0, ry + 1.0, 1.15, 0.35, 0.9); }
+        break;
+      }
+      case 'lighthouse': {
+        const cx = rx + 0.5, cy = ry + 0.5;
+        box(rx + 0.18, ry + 0.18, 0.64, 0.64, 0, 0.18, '#a39d92', '#bfb8ab');
+        for (let k = 0; k < 5; k++) cyl(cx, cy, 0.16 - k * 0.012, 0.18 + k * 0.34, 0.34, k % 2 ? '#c0392b' : '#f4f4f0', k % 2 ? '#c0392b' : '#f4f4f0');
+        const zt = 0.18 + 5 * 0.34;
+        cyl(cx, cy, 0.17, zt, 0.04, '#333', '#3b3b3b');
+        cyl(cx, cy, 0.1, zt + 0.04, 0.2, NIGHT > 0.3 ? '#fff3b0' : '#b9d9ee', NIGHT > 0.3 ? '#ffe48a' : '#9ec4dc');
+        cyl(cx, cy, 0.11, zt + 0.24, 0.06, '#c0392b', '#a83226');
+        if (NIGHT > 0.25) {
+          // kreisender Lichtstrahl
+          const ang = t * 0.0012, x0 = PX(cx, cy), y0 = PY(cx, cy, zt + 0.14), L = TW2 * 9;
+          ctx.globalCompositeOperation = 'lighter';
+          for (const off of [0, Math.PI]) {
+            const a1 = ang + off, gr = ctx.createLinearGradient(x0, y0, x0 + Math.cos(a1) * L, y0 + Math.sin(a1) * L * 0.5);
+            gr.addColorStop(0, 'rgba(255,240,170,' + (0.45 * NIGHT).toFixed(2) + ')'); gr.addColorStop(1, 'rgba(255,240,170,0)');
+            ctx.fillStyle = gr;
+            ctx.beginPath(); ctx.moveTo(x0, y0);
+            ctx.lineTo(x0 + Math.cos(a1 - 0.09) * L, y0 + Math.sin(a1 - 0.09) * L * 0.5);
+            ctx.lineTo(x0 + Math.cos(a1 + 0.09) * L, y0 + Math.sin(a1 + 0.09) * L * 0.5);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.globalCompositeOperation = 'source-over';
+          glow(cx, cy, zt + 0.14, 0.9, 1);
+        }
+        break;
+      }
+      case 'tvtower': {
+        flat(rx + 0.1, ry + 0.1, 1.8, 1.8, 0.004, '#cfcfc8');
+        roofBox(rx + 0.25, ry + 0.25, 1.5, 1.5, 0, 0.3, '#9aa1a8', '#c9cdd1');
+        windows(rx + 0.25, ry + 0.25, 1.5, 1.5, 0, 0.3, '#6d88a6', 0.15, b.x * 7);
+        const cx = rx + 1.0, cy = ry + 1.0;
+        cyl(cx, cy, 0.12, 0.3, 2.9, '#d9dad6', '#e3e4e0');
+        // Kugel mit Aussichtsplattform
+        const zs = 3.35, xs = PX(cx, cy), ys = PY(cx, cy, zs), rs = TW2 * 0.42;
+        ctx.fillStyle = col('#b8bec4'); ctx.beginPath(); ctx.arc(xs, ys, rs, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col('#dfe4e8'); ctx.beginPath(); ctx.arc(xs - rs * 0.25, ys - rs * 0.28, rs * 0.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = NIGHT > 0.3 ? LIT : col('#3f5f7f');
+        ctx.fillRect(xs - rs, ys - rs * 0.12, rs * 2, rs * 0.24);
+        cyl(cx, cy, 0.07, zs + 0.28, 0.5, '#d9dad6', '#e3e4e0');
+        for (let k = 0; k < 4; k++) line(cx, cy, zs + 0.78 + k * 0.2, cx, cy, zs + 0.98 + k * 0.2, k % 2 ? '#f4f4f4' : '#d63a2c', Math.max(1, TW2 / 22));
+        if (((t / 700) | 0) % 2 || NIGHT < 0.3) { ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(PX(cx, cy), PY(cx, cy, zs + 1.6), Math.max(1.5, TW2 / 16), 0, Math.PI * 2); ctx.fill(); }
+        if (NIGHT > 0.3) { glow(cx, cy, zs, 1.2, 0.8); glow(cx, cy, zs + 1.6, 0.4, 1); }
+        break;
+      }
       case 'stadium': {
         const cx = rx + 1.5, cy = ry + 1.5, N = 36, ro = 1.4, ri = 1.0, H = 0.6;
         const ring = (r, z) => { const p = []; for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.85, z]); } return p; };
@@ -946,8 +1230,23 @@
     }
   }
 
-  function drawFire(i, rx, ry, t) {
+  function drawFire(i, rx, ry, t, h) {
     const f = (t * 0.01 + i) % (Math.PI * 2);
+    h = h || 0.3;
+    // Rauchsäule über dem Dach
+    if (D1) for (let k = 0; k < 6; k++) {
+      const ph = (t * 0.0004 + k / 6 + (i % 7) * 0.1) % 1, r = TW2 * (0.3 + ph * 0.9);
+      ctx.fillStyle = 'rgba(45,40,40,' + (0.5 * (1 - ph)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(PX(rx + 0.5, ry + 0.5) + ph * TW2 * 1.2, PY(rx + 0.5, ry + 0.5, h + 0.2) - ph * ZS * 2.2, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // bei hohen Gebäuden schlagen die Flammen oben aus den Fenstern
+    if (h > 0.6) for (let k = 0; k < 2; k++) {
+      const z = h * (0.55 + k * 0.3), x = PX(rx + 0.55 + k * 0.1, ry + 0.8), y = PY(rx + 0.55 + k * 0.1, ry + 0.8, z), g = 1 + 0.15 * Math.sin(f * 1.7 + k);
+      ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(x, y, TW2 * 0.46 * g, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f39c12'; ctx.beginPath(); ctx.arc(x, y - TH2 * 0.3, TW2 * 0.3 * g, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(x, y - TH2 * 0.45, TW2 * 0.15 * g, 0, Math.PI * 2); ctx.fill();
+      glow(rx + 0.6, ry + 0.8, z, 1.0, 0.9);
+    }
     const x = PX(rx + 0.5, ry + 0.5), y = PY(rx + 0.5, ry + 0.5, 0.25);
     ctx.fillStyle = 'rgba(50,40,40,0.4)'; ctx.beginPath(); ctx.arc(x + TW2 * 0.2, y - ZS * 0.9, TW2 * 0.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(x, y, TW2 * (0.55 + 0.08 * Math.sin(f)), 0, Math.PI * 2); ctx.fill();
@@ -983,7 +1282,55 @@
     return null;
   }
 
-  function drawSky() {
+  function drawClouds(s, a, shadowsOnly) {
+    if (NIGHT > 0.75) return;
+    for (const c of a.clouds) {
+      for (let k = 0; k < 3; k++) {
+        const ox = (SC.hash(c.seed * 7 + k) - 0.5) * c.r, oy = (SC.hash(c.seed * 11 + k) - 0.5) * c.r * 0.6, r = c.r * (0.55 + 0.3 * SC.hash(c.seed + k * 3));
+        const [wx, wy] = rotF(s, c.x + ox, c.y + oy);
+        if (shadowsOnly) {
+          ctx.fillStyle = 'rgba(15,25,45,' + (0.09 * (1 - NIGHT)).toFixed(3) + ')';
+          ctx.beginPath(); ctx.ellipse(PX(wx, wy), PY(wx, wy, 0), r * TW2 * 1.414, r * TH2 * 1.414, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Wolken selbst nur aus großer Entfernung sichtbar
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * (1 - NIGHT)).toFixed(3) + ')';
+          ctx.beginPath(); ctx.ellipse(PX(wx - 2, wy - 2), PY(wx - 2, wy - 2, 0) - TW2 * 18, r * TW2 * 1.2, r * TH2 * 1.1, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+  function drawWeather(t, rain, snow) {
+    if (rain > 0.01) {
+      // trübes Licht, dann Regenschlieren in zwei Ebenen (nah: länger und heller)
+      ctx.fillStyle = 'rgba(35,45,65,' + (0.32 * rain).toFixed(3) + ')';
+      ctx.fillRect(0, 0, R.cw, R.ch);
+      for (const [layer, len, a, wdt, dens] of [[0, 12, 0.35, 1, 1600], [1, 22, 0.6, 1.4, 5200]]) {
+        ctx.strokeStyle = 'rgba(205,220,240,' + (a * rain).toFixed(3) + ')';
+        ctx.lineWidth = wdt;
+        ctx.beginPath();
+        const n = Math.round(R.cw * R.ch / dens * rain);
+        for (let k = 0; k < n; k++) {
+          const q = k * 2 + layer, sp = (layer ? 1.5 : 1.0) * (0.9 + SC.hash(q * 3) * 0.3);
+          const y = (SC.hash(q * 7) * (R.ch + 60) + t * 1.0 * sp) % (R.ch + 60) - 30, x = (SC.hash(q * 13) * R.cw - y * 0.25 + R.cw * 2) % R.cw;
+          ctx.moveTo(x, y); ctx.lineTo(x - len * 0.25, y + len);
+        }
+        ctx.stroke();
+      }
+    }
+    if (snow > 0.01) {
+      ctx.fillStyle = 'rgba(60,70,90,' + (0.12 * snow).toFixed(3) + ')';
+      ctx.fillRect(0, 0, R.cw, R.ch);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * snow).toFixed(3) + ')';
+      const n = Math.round(R.cw * R.ch / 3200 * snow);
+      for (let k = 0; k < n; k++) {
+        const sp = 0.5 + SC.hash(k * 3) * 0.5, y = (SC.hash(k * 7) * R.ch + t * 0.05 * sp) % (R.ch + 20) - 10;
+        const x = (SC.hash(k * 13) * R.cw + Math.sin(t * 0.001 + k) * 12 + R.cw) % R.cw, r = 1 + SC.hash(k * 5) * 1.6;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  function drawSky(grey) {
     if (!skyDay) {
       skyDay = ctx.createLinearGradient(0, 0, 0, R.ch);
       skyDay.addColorStop(0, '#5d9bd6'); skyDay.addColorStop(0.55, '#a9cdea'); skyDay.addColorStop(1, '#f2d7b0');
@@ -1005,6 +1352,7 @@
       }
       ctx.globalAlpha = 1;
     }
+    if (grey > 0.01) { ctx.fillStyle = 'rgba(120,128,140,' + (0.6 * grey).toFixed(3) + ')'; ctx.fillRect(0, 0, R.cw, R.ch); }
   }
 
   // ---------- Hauptzeichnung ----------
@@ -1013,9 +1361,14 @@
     setScale();
     NIGHT = ui.overlay ? 0 : SC.clamp(ui.night || 0, 0, 1);
     NL = Math.round(NIGHT * 8);
+    SEASON = SC.seasonOf(s.month);
+    const rain = ui.overlay ? 0 : ui.rain || 0, snow = ui.overlay ? 0 : ui.snow || 0;
+    WET = rain > 0.3;
     ZK = 1;
     glows.length = 0;
     const g = gfx(s);
+    const ag = agents(s, g);
+    stepAgents(s, g, ag, t, ui);
     // Neu gebaute oder gewachsene Gebäude merken -> sie "wachsen" kurz aus dem Boden
     for (let i = 0; i < s.N; i++) {
       if (s.lvl[i] !== g.prev[i] || s.kind[i] !== g.prevKind[i]) {
@@ -1035,7 +1388,7 @@
 
     const [RW, RH] = dims(s);
     // Sichtbarer Bereich in gedrehten Kachelkoordinaten
-    const maxH = 4.6 * ZS;
+    const maxH = 5.8 * ZS;
     const cs = [[0, -TH2], [R.cw, -TH2], [0, R.ch + maxH], [R.cw, R.ch + maxH]].map(([sx, sy]) => {
       const a = (sx + view.x) / TW2, b = (sy + view.y) / TH2;
       return [(a + b) / 2, (b - a) / 2];
@@ -1049,7 +1402,8 @@
 
     // Himmel, Boden und Overlay ändern sich selten: in einen Zwischenspeicher zeichnen und nur bei Bedarf erneuern
     // (Wasser-Animation in ~3 Schritten pro Sekunde)
-    const key = [view.x, view.y, view.ts, R.rot, NL, g.rev, (t / 350) | 0, R.cw, R.ch, dpr, ui.overlay || '', ui.overlay ? s.month : 0, s.W].join('|');
+    const grey = Math.max(rain, snow * 0.7);
+    const key = [view.x, view.y, view.ts, R.rot, NL, g.rev, (t / 350) | 0, R.cw, R.ch, dpr, ui.overlay || '', ui.overlay ? s.month : 0, s.W, SEASON, WET, Math.round(grey * 10)].join('|');
     const pw = Math.round(R.cw * dpr), ph = Math.round(R.ch * dpr);
     if (!groundCanvas) { groundCanvas = document.createElement('canvas'); groundCtx = groundCanvas.getContext('2d'); }
     if (groundCanvas.width !== pw || groundCanvas.height !== ph) { groundCanvas.width = pw; groundCanvas.height = ph; groundKey = ''; }
@@ -1059,7 +1413,7 @@
     ctx = groundCtx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
-    drawSky();
+    drawSky(grey);
 
     // Erdkante am vorderen Kartenrand
     quad(RW, 0, 0, RW, RH, 0, RW, RH, -0.9, RW, 0, -0.9, '#6b4f36');
@@ -1102,6 +1456,31 @@
       front.set((by + bd - 1) * RW + (bx + bw - 1), { b, rx: bx, ry: by });
     }
 
+    // Fahrzeuge und Boote nach Kachel einsortieren (für die richtige Überdeckung)
+    const onTile = new Map();
+    const put = (i, o) => { const l = onTile.get(i); if (l) l.push(o); else onTile.set(i, [o]); };
+    for (const c of ag.cars) put(c.i, c);
+    for (const b of ag.boats) put(Math.floor(b.y) * s.W + Math.floor(b.x), b);
+    for (const [fi, tr] of ag.trucks) {
+      if (!tr.path || !tr.path.length) continue;
+      const d = Math.min(tr.path.length - 1, (t - tr.t0) / 1000 * 3.2), k = Math.floor(d), f = d - k;
+      const i0 = tr.path[k], i1 = tr.path[Math.min(k + 1, tr.path.length - 1)];
+      const x0 = i0 % s.W, y0 = (i0 / s.W) | 0, x1 = i1 % s.W, y1 = (i1 / s.W) | 0;
+      const v = [Math.sign(x1 - x0), Math.sign(y1 - y0)];
+      if (!v[0] && !v[1]) v[0] = 1;
+      put(i0, { truck: true, x: x0 + 0.5 + (x1 - x0) * f - v[1] * 0.18, y: y0 + 0.5 + (y1 - y0) * f + v[0] * 0.18, v, seed: fi });
+    }
+    const drawMovers = (i, water) => {
+      const l = onTile.get(i);
+      if (!l || TW2 < 9) return;
+      const z = water ? 0.19 : 0.012;
+      for (const o of l) {
+        if (o.truck) drawVehicle(s, o.x, o.y, o.v, z, '#d63a2c', 'truck', t, o.seed);
+        else if (o.din != null) { const [mx, my, v] = carPos(s, o); drawVehicle(s, mx, my, v, z, o.c, 'car', t); }
+        else drawBoat(s, o, t);
+      }
+    };
+
     // Pass 2: Objekte diagonal von hinten nach vorn
     const objAlpha = ui.overlay ? 0.35 : 1;
     const blink = ((t / 450) | 0) % 2 === 0;
@@ -1118,7 +1497,10 @@
         else if (k === K.WIRE && TW2 >= 5) drawWire(s, x, y, rx, ry);
         else if (SC.isRoad(k)) {
           drawRoadObjects(s, i, x, y, rx, ry, t);
+          drawMovers(i, s.terrain[i] === T.WATER);
           if (k === K.ROADWIRE && TW2 >= 5) drawWire(s, x, y, rx, ry);
+        } else if (k === K.EMPTY && s.terrain[i] === T.WATER) {
+          drawMovers(i, true);
         } else if (k === K.BUILDING) {
           const f = front.get(ry * RW + rx);
           if (f) {
@@ -1133,12 +1515,17 @@
           }
         }
         ctx.globalAlpha = 1;
-        if (s.fire[i]) drawFire(i, rx, ry, t);
+        if (s.fire[i]) drawFire(i, rx, ry, t, k === K.ZONE ? ZH[s.lvl[i]] + (s.lvl[i] === 3 ? (s.vari[i] % 4) * 0.28 : 0) : 0.5);
         else if (blink && k === K.ZONE && !s.powered[i] && TW2 >= 8 && (s.lvl[i] > 0 || (x + y) % 3 === 0))
           bolt(PX(rx + 0.5, ry + 0.5), PY(rx + 0.5, ry + 0.5, ZH[s.lvl[i]] + 0.35), Math.max(7, TW2 * 0.5));
       }
     }
     ctx.globalAlpha = 1;
+    if (!ui.overlay) {
+      drawClouds(s, ag, true);
+      drawWeather(t, rain, snow);
+      if (TW2 < 9) drawClouds(s, ag, false);
+    }
     drawGlows();
 
     // Vorschau

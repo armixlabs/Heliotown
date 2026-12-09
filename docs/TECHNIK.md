@@ -6,7 +6,7 @@ Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weitere
 
 - **Keine Abhängigkeiten, kein Build.** Reines JavaScript, HTML und CSS.
 - **Läuft von `file://`.** Deshalb klassische `<script>`-Tags statt ES-Module (Browser blockieren Module bei `file://`) und kein `fetch` lokaler Dateien.
-- **Ein globaler Namensraum `SC`.** Jede Datei ist eine selbstausführende Funktion, die ihre Teile an `window.SC` hängt. Die Ladereihenfolge in `index.html` ist wichtig: `data.js` → `i18n.js` → `state.js` → `sim.js` → `render.js` → `render3d.js` → `ui.js`.
+- **Ein globaler Namensraum `SC`.** Jede Datei ist eine selbstausführende Funktion, die ihre Teile an `window.SC` hängt. Die Ladereihenfolge in `index.html` ist wichtig: `data.js` → `i18n.js` → `state.js` → `sim.js` → `render.js` → `render3d.js` → `audio.js` → `ui.js`.
 - **Keine Texte im Code.** Alles, was Spieler lesen, steht in `i18n.js` und wird über `SC.t('schluessel')` geholt.
 - **Alles prozedural gezeichnet.** Gebäude, Bäume, Autos und Rauch entstehen zur Laufzeit auf einem `<canvas>`.
 
@@ -20,6 +20,7 @@ Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weitere
 | `sim.js` | Simulation (`SC.Sim`): Stromnetz, Straßenanbindung, Umweltkarten, Statistik, Nachfrage, Zonenwachstum, Brände, Haushalt, Berater |
 | `render.js` | 2D-Draufsicht (`SC.Render`) und Minikarte |
 | `render3d.js` | Isometrische 3D-Ansicht (`SC.RenderIso`) |
+| `audio.js` | Klänge (`SC.Audio`): kurze Effekte mit `play(name)` und Stadtatmosphäre mit `ambience({...})`, alles live mit der Web-Audio-API erzeugt |
 | `ui.js` | Spielschleife, Maus/Touch/Tastatur, Werkzeugleiste, Menüs, Dialoge (`SC.Game`) |
 
 ## Datenmodell
@@ -115,7 +116,23 @@ Grundformen sind Quader (`box`, `roofBox` mit Attika), Satteldachhäuser (`gable
 
 **Leistung.** `ui.js` misst die Zeichendauer und zeichnet nur jedes zweite Bild, wenn sie im Mittel über 14 ms liegt.
 
+**Jahreszeiten.** `SC.seasonOf(monat)` liefert 0 Winter (Dez–Feb), 1 Frühling, 2 Sommer, 3 Herbst. Der Renderer wählt danach die Grünpalette (`grassOf`), färbt Laubbäume (Herbstlaub, Blüten, kahl mit Schnee) und deckt im Winter alle Dächer über 0,2 Höhe mit Schnee ein (`roofCol`). Autos und Container bleiben dadurch farbig.
+
+**Wetter.** `ui.js` berechnet aus der Spielzeit `G.rain` bzw. `G.snow` (0..1): alle 4 Minuten mit 35 % Wahrscheinlichkeit ein Schauer von gut einer Minute, im Winter als Schnee. Der Renderer dunkelt ab, zeichnet Regenschlieren in zwei Ebenen oder Schneeflocken, färbt Straßen nass und Himmel grau. Abschaltbar über `G.weatherOn` (Einstellung „Wetter“).
+
+**Bewegte Objekte.** `agents(s, g)` hält je Spielstand Autos, Boote, Feuerwehrfahrzeuge und Wolken. Autos fahren von Kachel zu Kachel: An jedem Feld wählen sie die nächste Richtung unter den Straßennachbarn (geradeaus dreifach gewichtet, Wenden nur in Sackgassen) und fahren rechts. Ihre Zahl richtet sich nach dem Verkehr (`s.traffic`) und ist auf 450 bzw. 0,6 je Straßenfeld begrenzt. Boote fahren nur auf Wasser mit mindestens zwei Feldern Uferabstand. Bei einem Brand mit Feuerwehr in Reichweite sucht `truckPath` per Breitensuche den Weg über Straßen von der nächsten Wache; das Fahrzeug fährt mit 3,2 Feldern pro Sekunde und bleibt nach dem Löschen noch kurz stehen. Alle Fahrzeuge werden je Kachel einsortiert und in der Objekt-Schleife gezeichnet, damit Gebäude sie richtig verdecken.
+
+**Wahrzeichen.** Rathaus, Leuchtturm und Fernsehturm haben in `SC.BTYPES` die Flags `landmark` und `unique`, der Leuchtturm zusätzlich `coastal`. `Act.checkBuilding` liefert −4, wenn es das Gebäude schon gibt, und −5, wenn ein Küstengebäude kein Wasser berührt. Ihre Wirkung landet wie beim Stadion in `cov.leisure` (Bodenwert). Sie brennen nicht.
+
 **Minikarte.** Ein Pixel pro Feld, per `ImageData` erzeugt und skaliert gezeichnet; der sichtbare Bereich wird als Vieleck eingezeichnet, damit er auch in der gedrehten 3D-Ansicht stimmt.
+
+## Rückmeldungen an den Spieler
+
+**Entwicklung im Info-Panel.** `Sim.growthInfo(s, i)` wertet für ein Zonenfeld dieselben Größen aus wie das Wachstum (`evalZone`): Straße, Strom, Nachfrage, Bodenwert-Grenzen (20 für Stufe 2, 42 für Stufe 3), Einwohner-Grenzen (250 bzw. 2.000), Verschmutzung, Kriminalität und Steuersatz. Es liefert eine Liste von Übersetzungsschlüsseln (`gr.*`), die `ui.js` anzeigt.
+
+**Hinweise mit Ort.** Berater-Meldungen speichern in ihren Parametern `x`, `y` und `ov` (die passende Ansicht). Ein Klick auf Laufschrift oder Meldung zentriert die Karte dort, öffnet das Info-Panel und blendet die Ansicht ein. `findTile` in `sim.js` sucht dafür ein passendes Feld (zufällig gestartet, damit nicht immer dieselbe Ecke kommt).
+
+**Bürgerstimmen.** `voices()` in `sim.js` wählt etwa alle zwei Monate ein aktuelles Thema (Verschmutzung, Kriminalität, Verkehr, Jobs, Steuern, Strom, Parks, Wahrzeichen …), gewichtet nach Dringlichkeit, und meldet eine von drei Varianten (`voice.<thema>.<n>`) als Meldung vom Typ `voice`, wenn möglich mit Ort.
 
 ## Rückgängig
 
@@ -169,7 +186,7 @@ Exportierte Dateien (`*.heliotown.json`) enthalten genau dasselbe JSON. Beim Lad
 
 ## Erweitern
 
-**Neues Gebäude:** Eintrag in `SC.BTYPES` (`data.js`) mit `key`, `size`, `cost`, `upkeep` und je nach Art `power`, `pollution`, `radius` oder `minPop`. Name und Beschreibung als `b.<key>` und `b.<key>.desc` in **beiden** Sprachen in `i18n.js` eintragen. Werkzeug und Kosten entstehen automatisch. Dann in `render.js` (`drawService`) und `render3d.js` (`drawService`) einen `case` für die Darstellung ergänzen. Eine Versorgungswirkung über `radius` landet in `s.cov[key]`. Für eine neue Wirkung `SC.allocDerived` und `Sim.computeMaps` erweitern.
+**Neues Gebäude:** Eintrag am **Ende** von `SC.BTYPES` (`data.js`) – die Position ist die Typ-ID im Spielstand – mit `key`, `size`, `cost`, `upkeep` und je nach Art `power`, `pollution`, `radius` oder `minPop`. Name und Beschreibung als `b.<key>` und `b.<key>.desc` in **beiden** Sprachen in `i18n.js` eintragen. Werkzeug und Kosten entstehen automatisch. Dann in `render.js` (`drawService`) und `render3d.js` (`drawService`) einen `case` für die Darstellung ergänzen. Eine Versorgungswirkung über `radius` landet in `s.cov[key]`. Für eine neue Wirkung `SC.allocDerived` und `Sim.computeMaps` erweitern.
 
 **Neue Kennzahl oder Ansicht:** Karte in `Sim.computeMaps` berechnen, in `overlayColor` beider Renderer einfärben in `OVERLAYS` und `legend()` (`ui.js`) eintragen und die Texte `ov.<key>` (und ggf. `lg.<key>`) in beiden Sprachen ergänzen.
 

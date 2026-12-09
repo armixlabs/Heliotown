@@ -142,7 +142,7 @@
     for (const b of s.buildings) {
       const bt = SC.BTYPES[b.t];
       if (!bt.radius) continue;
-      const m = bt.key === 'stadium' ? s.cov.leisure : s.cov[bt.key];
+      const m = bt.key === 'stadium' || bt.landmark ? s.cov.leisure : s.cov[bt.key];
       const cx = b.x + bt.size / 2 - 0.5, cy = b.y + bt.size / 2 - 0.5, r = bt.radius;
       const ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(H - 1, Math.ceil(cy + r));
       const xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(W - 1, Math.ceil(cx + r));
@@ -273,10 +273,37 @@
     }
   }
 
+  // ---------- Warum wächst eine Zone (nicht)? Für das Info-Panel ----------
+  // Liefert { lvl, cap, items: [{ k, p, good }] } – k = Übersetzungsschlüssel
+  Sim.growthInfo = function (s, i) {
+    const z = s.zone[i], l = s.lvl[i], items = [];
+    const add = (k, p, good) => items.push({ k, p: p || null, good: !!good });
+    if (s.roadDist[i] > 3) { add('gr.noRoad'); return { lvl: l, cap: 0, items }; }
+    if (!s.powered[i]) { add('gr.noPower'); return { lvl: l, cap: 0, items }; }
+    const d = z === 1 ? s.demand.r : z === 2 ? s.demand.c : s.demand.i;
+    const lv = s.landValue[i] / 100, pol = s.pollution[i] / 255, cr = s.crime[i] / 100;
+    const maxL = Sim.maxLevel(s);
+    let cap = maxL;
+    if (z !== 3 && lv < 0.42) cap = Math.min(cap, 2);
+    if (z !== 3 && lv < 0.2) cap = Math.min(cap, 1);
+    if (l >= 3) add('gr.max', null, true);
+    else if (l >= cap) {
+      if (z !== 3 && lv < 0.2 && l >= 1) add('gr.lv', { need: 20, have: Math.round(lv * 100), lvl: '@lvl.' + z + '.2' });
+      else if (z !== 3 && lv < 0.42 && l >= 2) add('gr.lv', { need: 42, have: Math.round(lv * 100), lvl: '@lvl.' + z + '.3' });
+      else add('gr.pop', { n: maxL === 1 ? 250 : 2000, lvl: '@lvl.' + z + '.' + (l + 1) });
+    }
+    if (d < -0.05) add('gr.demand' + 'RCI'[z - 1]);
+    if (z === 1 && pol > 0.2) add('gr.pollution');
+    if (z !== 3 && cr > 0.3) add('gr.crime');
+    if (s.tax >= 10) add('gr.tax', { n: s.tax });
+    if (!items.length && l < cap) add('gr.ok', null, true);
+    return { lvl: l, cap, items };
+  };
+
   // ---------- Feuer ----------
   function flammable(s, i) {
     const k = s.kind[i];
-    return (k === K.ZONE && s.lvl[i] > 0) || (k === K.BUILDING && SC.BTYPES[s.lvl[i]].key !== 'fire' && !SC.BTYPES[s.lvl[i]].power) ||
+    return (k === K.ZONE && s.lvl[i] > 0) || (k === K.BUILDING && SC.BTYPES[s.lvl[i]].key !== 'fire' && !SC.BTYPES[s.lvl[i]].power && !SC.BTYPES[s.lvl[i]].landmark) ||
       (k === K.EMPTY && s.terrain[i] === T.TREES);
   }
   Sim.ignite = function (s, i) {
@@ -384,6 +411,7 @@
 
     milestones(s, prevPop);
     advisor(s);
+    voices(s, prevPop);
 
     s.month++;
     if (s.month > 11) {
@@ -411,26 +439,76 @@
     }
   }
 
-  function advise(s, key, months, type, params) {
+  function advise(s, key, months, type, params, loc) {
     const now = s.year * 12 + s.month;
     if (s.advisor[key] != null && now - s.advisor[key] < months) return;
     s.advisor[key] = now;
+    if (loc && loc.i >= 0) params = Object.assign({}, params, { x: String(loc.i % s.W), y: String((loc.i / s.W) | 0), ov: loc.ov });
     SC.notify(s, 'adv.' + key, params, type || 'warn');
+  }
+  // Ort für Hinweise: erstes passendes Feld (pred) oder das mit dem höchsten Wert (score)
+  function findTile(s, pred, score) {
+    let best = -1, bv = -Infinity;
+    const off = (Math.random() * s.N) | 0;
+    for (let n = 0; n < s.N; n++) {
+      const i = (n + off) % s.N;
+      if (!pred(i)) continue;
+      if (!score) return i;
+      const v = score(i);
+      if (v > bv) { bv = v; best = i; }
+    }
+    return best;
+  }
+
+  // ---------- Bürgerstimmen ----------
+  // Etwa alle zwei Monate meldet sich ein Bürger zu einem aktuellen Thema (je drei Varianten in i18n.js)
+  function voices(s, prevPop) {
+    const st = s.stats;
+    if (st.pop < 60 || Math.random() > 0.45) return;
+    const zoneR = i => s.kind[i] === K.ZONE && s.zone[i] === 1 && s.lvl[i] > 0;
+    const cand = [];
+    const add = (topic, w, pred, score) => cand.push({ topic, w, pred, score });
+    const has = key => s.buildings.some(b => SC.BTYPES[b.t].key === key);
+    if (st.avgPol > 40) add('pollution', 3, zoneR, i => s.pollution[i]);
+    if (st.avgCrime > 18) add('crime', 3, zoneR, i => s.crime[i]);
+    if (st.pop > 800) add('traffic', 1.5, i => SC.isRoad(s.kind[i]), i => s.traffic[i]);
+    if (st.pop > 1500 && !has('school')) add('school', 2, zoneR);
+    if (st.pop * 0.55 > st.jobs * 1.15 + 40) add('jobs', 3);
+    if (s.demand.r > 0.6) add('housing', 2);
+    if (s.tax >= 10) add('taxHigh', 3);
+    if (s.tax <= 5) add('taxLow', 2);
+    if (s.power.demand > s.power.capacity) add('power', 3);
+    if (st.pop > prevPop + 30) add('growth', 1.5);
+    if (s.buildings.some(b => SC.BTYPES[b.t].key === 'park')) add('park', 1.5, i => s.kind[i] === K.ZONE && s.zone[i] === 1 && s.cov.park[i] > 0.4);
+    if (has('stadium')) add('stadium', 1);
+    if (s.buildings.some(b => SC.BTYPES[b.t].landmark)) add('landmark', 1);
+    if (s.buildings.some(b => SC.BTYPES[b.t].key === 'solar' || SC.BTYPES[b.t].key === 'wind') && !has('coal')) add('clean', 1.5);
+    if (!cand.length) return;
+    let r = Math.random() * cand.reduce((a, c) => a + c.w, 0), c = cand[0];
+    for (const x of cand) { r -= x.w; if (r <= 0) { c = x; break; } }
+    const params = { city: s.name };
+    if (c.pred) {
+      const i = findTile(s, c.pred, c.score);
+      if (i < 0) return;
+      params.x = String(i % s.W); params.y = String((i / s.W) | 0);
+    }
+    SC.notify(s, 'voice.' + c.topic + '.' + ((Math.random() * 3) | 0), params, 'voice');
   }
 
   function advisor(s) {
     const st = s.stats, totalZones = st.zones[1] + st.zones[2] + st.zones[3];
     const hasType = key => s.buildings.some(b => SC.BTYPES[b.t].key === key);
     if (s.money < 0) advise(s, 'money', 3, 'bad');
-    if (totalZones > 0 && s.power.capacity === 0) advise(s, 'nopower', 4);
-    else if (s.power.demand > s.power.capacity) advise(s, 'powerlow', 4, 'bad');
-    else if (st.unpowered > 0) advise(s, 'powerconn', 6);
-    if (st.noRoad > 4) advise(s, 'road', 6);
+    const zoneUnpowered = i => s.kind[i] === K.ZONE && !s.powered[i];
+    if (totalZones > 0 && s.power.capacity === 0) advise(s, 'nopower', 4, null, null, { i: findTile(s, zoneUnpowered), ov: 'power' });
+    else if (s.power.demand > s.power.capacity) advise(s, 'powerlow', 4, 'bad', null, { i: findTile(s, zoneUnpowered), ov: 'power' });
+    else if (st.unpowered > 0) advise(s, 'powerconn', 6, null, null, { i: findTile(s, zoneUnpowered), ov: 'power' });
+    if (st.noRoad > 4) advise(s, 'road', 6, null, null, { i: findTile(s, i => s.kind[i] === K.ZONE && s.roadDist[i] > 3), ov: 'roads' });
     if (s.demand.r > 0.5 && st.free[1] < 4 && totalZones > 0) advise(s, 'needR', 6, 'info', { city: s.name });
     if (s.demand.c > 0.5 && st.free[2] < 3 && st.pop > 50) advise(s, 'needC', 6, 'info');
     if (s.demand.i > 0.5 && st.free[3] < 3 && st.pop > 50) advise(s, 'needI', 6, 'info');
-    if (st.pop > 600 && st.avgCrime > 25) advise(s, 'crime', 8);
-    if (st.pop > 600 && st.avgPol > 60) advise(s, 'pollution', 8);
+    if (st.pop > 600 && st.avgCrime > 25) advise(s, 'crime', 8, null, null, { i: findTile(s, i => s.kind[i] === K.ZONE && s.lvl[i] > 0, i => s.crime[i]), ov: 'crime' });
+    if (st.pop > 600 && st.avgPol > 60) advise(s, 'pollution', 8, null, null, { i: findTile(s, i => s.kind[i] === K.ZONE && s.zone[i] === 1 && s.lvl[i] > 0, i => s.pollution[i]), ov: 'pollution' });
     if (st.pop > 1200 && !hasType('fire')) advise(s, 'fire', 10);
     if (st.pop > 2500 && !hasType('school')) advise(s, 'school', 12, 'info');
     if (st.pop > 4000 && !hasType('hospital')) advise(s, 'hospital', 12, 'info');

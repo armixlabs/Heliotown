@@ -20,16 +20,23 @@ Zum Mitnehmen auf einen anderen PC einfach den ganzen Ordner kopieren. Es gibt k
 - **Infrastruktur:** Straßen, Brücken über Wasser und Stromleitungen.
 - **Energie:** Kohlekraftwerk, Solarpark und Windrad.
 - **Öffentliche Gebäude:** Polizei, Feuerwehr, Schule, Krankenhaus, Parks und ein Stadion (ab 3.000 Einwohnern).
+- **Wahrzeichen:** Rathaus (ab 1.000 Einwohnern), Leuchtturm am Wasser (ab 2.500) und Fernsehturm (ab 8.000) – je einmal pro Stadt, mit großem Bodenwert-Bonus.
 - **Simulation:** Stromnetz mit begrenzter Leistung, Nachfrage nach Wohnen/Gewerbe/Industrie, Verschmutzung, Kriminalität, Bodenwert, Verkehr, Brände und Stadthaushalt mit Steuersatz.
 - **Berater-Hinweise**, Meilensteine von der Siedlung bis zur Metropole und Statistiken mit Diagrammen.
 - **Ansichten** für Strom, Straßenanbindung, Verschmutzung, Kriminalität, Bodenwert, Verkehr und die Reichweite der Dienste.
 - **Detailreiche 3D-Grafik:** Strände und Wassertiefe, Laub- und Nadelwald, Straßen mit Gehsteigen, Zebrastreifen und Laternen, Häuser mit Gärten und Pools, Glastürme, Fabriken mit Sheddach und Tanks. Neue Gebäude wachsen sichtbar aus dem Boden.
-- **Tag und Nacht:** Die Tageszeit wechselt, nachts leuchten Fenster, Laternen, Autoscheinwerfer und das Flutlicht im Stadion. Abschaltbar in den Einstellungen oder mit `N`.
+- **Lebendige Stadt:** Autos fahren über das Straßennetz und biegen an Kreuzungen ab, Fußgänger laufen auf den Gehsteigen, Boote kreuzen auf Seen und Flüssen, Wolken ziehen mit ihren Schatten über die Stadt. Bei Bränden rückt die Feuerwehr mit Blaulicht aus.
+- **Tag und Nacht:** Die Tageszeit wechselt, nachts leuchten Fenster, Laternen, Autoscheinwerfer, der Leuchtturm und das Flutlicht im Stadion. Abschaltbar in den Einstellungen oder mit `N`.
+- **Jahreszeiten und Wetter:** Schnee auf Wiesen und Dächern im Winter, Kirschblüte im Frühling, buntes Laub im Herbst. Gelegentlich Regen mit nassen Straßen, im Winter Schneefall. Wetter ist abschaltbar.
+- **Klänge:** Bau- und Abrissgeräusche, Signale bei Bränden und Meilensteinen, dazu Stadtatmosphäre mit Vögeln, Grillen und Regen. Alles wird im Spiel erzeugt, es gibt keine Audiodateien. Abschaltbar mit `M`.
+- **Verständliche Rückmeldungen:** Das Info-Panel erklärt unter „Entwicklung“, warum eine Zone (nicht) wächst – etwa „Bodenwert 18 ist zu niedrig, ab 20 entsteht hier ein Mehrfamilienhaus“. Hinweise mit 📍 springen per Klick zur Problemstelle und blenden die passende Ansicht ein. Bürgerstimmen in der Laufschrift zeigen, was die Einwohner bewegt.
 - **Komfort:** Rückgängig für Bauaktionen, Gebäude-Vorschau vor dem Bauen, ausführliche Tooltips, eine Checkliste „Erste Schritte“, Saldo pro Monat in der Kopfleiste und Sprung zum Brandort per Klick auf die Meldung.
 
-![Nahaufnahme: Wohntürme mit Dachgärten, Polizeiwache und Bürotürme](docs/screenshot-nah.jpg)
+![Nahaufnahme: Rathaus und Fernsehturm zwischen Wohn- und Bürotürmen](docs/screenshot-nah.jpg)
 
-![Dieselbe Stadt bei Nacht](docs/screenshot-nacht.jpg)
+![Dieselbe Stadt bei Nacht, links der Leuchtturm mit kreisendem Licht](docs/screenshot-nacht.jpg)
+
+![Winter: Schnee auf Wiesen, Dächern und Bäumen](docs/screenshot-winter.jpg)
 
 ## Sprache
 
@@ -67,6 +74,7 @@ Tipps: Industrie verschmutzt, also Abstand zu Wohngebieten halten. Wasser, Parks
 | Rechtsklick | Werkzeug ablegen (zurück zu Info) |
 | `Strg` + `Z` | Letzte Bauaktion rückgängig machen |
 | `N` | Tag-Nacht-Wechsel an/aus |
+| `M` | Klänge an/aus |
 | `Strg` + `S` | Schnellspeichern |
 
 ## Spielstände
@@ -88,7 +96,8 @@ Heliotown/
 │   ├── state.js      Spielstand, Kartengenerator, Bauaktionen, Speichern/Laden
 │   ├── sim.js        Simulation (Strom, Wachstum, Umwelt, Haushalt, Ereignisse)
 │   ├── render.js     2D-Draufsicht und Minikarte
-│   ├── render3d.js   Isometrische 3D-Ansicht
+│   ├── render3d.js   Isometrische 3D-Ansicht mit Fahrzeugen, Wetter und Jahreszeiten
+│   ├── audio.js      Klänge (Web Audio, live erzeugt)
 │   └── ui.js         Spielschleife, Eingabe, Menüs und Dialoge
 └── docs/
     └── TECHNIK.md    Technische Dokumentation

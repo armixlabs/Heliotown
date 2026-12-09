@@ -163,7 +163,8 @@
 
   Act.checkBuilding = function (s, bt, x, y) {
     if (bt.minPop && s.stats.pop < bt.minPop && !s.flags['unlock_' + bt.key]) return -2;
-    let cost = bt.cost;
+    if (bt.unique && s.buildings.some(b => b.t === bt.id)) return -4;
+    let cost = bt.cost, coast = !bt.coastal;
     for (let dy = 0; dy < bt.size; dy++)
       for (let dx = 0; dx < bt.size; dx++) {
         const xx = x + dx, yy = y + dy;
@@ -174,11 +175,16 @@
         else if (k === K.RUBBLE) cost += SC.COST.rubble;
         else if (k === K.ZONE && s.lvl[i] === 0) cost += 0;
         else return -1;
+        if (!coast) for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ax = xx + ex, ay = yy + ey;
+          if (ax >= 0 && ay >= 0 && ax < s.W && ay < s.H && s.terrain[ay * s.W + ax] === T.WATER) coast = true;
+        }
       }
+    if (!coast) return -5;
     return cost;
   };
 
-  // Führt Aktion aus. Rückgabe: Kosten, -1 ungültig, -2 gesperrt, -3 kein Geld
+  // Führt Aktion aus. Rückgabe: Kosten, -1 ungültig, -2 gesperrt, -3 kein Geld, -4 schon gebaut, -5 nicht am Wasser
   Act.apply = function (s, tool, x, y) {
     const c = Act.check(s, tool, x, y);
     if (c < 0) return c;

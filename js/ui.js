@@ -40,6 +40,12 @@
     R = SC.Storage.getPref('view', '3d') === '2d' ? SC.Render : SC.RenderIso;
     SC.RenderIso.rot = SC.Storage.getPref('rot', 0) | 0;
     G.dayNight = SC.Storage.getPref('daynight', true) !== false;
+    G.weatherOn = SC.Storage.getPref('weather', true) !== false;
+    SC.Audio.enabled = SC.Storage.getPref('sound', true) !== false;
+    // Ton darf der Browser erst nach einer Nutzeraktion abspielen
+    const unlockAudio = () => SC.Audio.unlock();
+    document.addEventListener('pointerdown', unlockAudio);
+    document.addEventListener('keydown', unlockAudio);
     applyStaticTexts();
     buildToolbar();
     buildOverlays();
@@ -50,7 +56,9 @@
     $('minimap').addEventListener('pointermove', e => { if (e.buttons & 1) minimapJump(e); });
     SC.on('notify', onNotify);
     SC.on('newYear', () => autosave(true));
-    SC.on('milestone', idx => toast(t('toast.milestone', { cls: '@class.' + idx }), 'good', 5000));
+    SC.on('milestone', idx => { toast(t('toast.milestone', { cls: '@class.' + idx }), 'good', 5000); SC.Audio.play('chime'); });
+    SC.on('unlock', () => SC.Audio.play('chime'));
+    SC.on('fire', () => SC.Audio.play('alarm'));
     window.addEventListener('beforeunload', () => autosave(true));
     setInterval(() => autosave(true), 120000);
     $('fileInput').addEventListener('change', onImportFile);
@@ -109,6 +117,7 @@
       G.clock += dt;
     }
     G.night = G.dayNight ? nightAt(G.clock) : 0;
+    weatherAt(s);
     if (s.changed) Sim.afterEdit(s);
     R.clampView(s);
     // Auf langsamen Rechnern nur jedes zweite Bild zeichnen (wird automatisch erkannt)
@@ -120,7 +129,10 @@
       if (drawMs > 14) slowMode = true; else if (drawMs < 9) slowMode = false;
     }
     uiTimer += dt;
-    if (uiTimer > 200) { uiTimer = 0; updateTopbar(); if (G.infoTile) renderInfo(); }
+    if (uiTimer > 200) {
+      uiTimer = 0; updateTopbar(); if (G.infoTile) renderInfo();
+      SC.Audio.ambience({ pop: s.stats.pop, night: G.night, rain: G.rain, snow: G.snow, zoom: R.view.ts * (R.is3D ? 1 : 1.3), paused: G.speed === 0 || G.dialogOpen });
+    }
     mmTimer += dt;
     if (mmTimer > 600) { mmTimer = 0; SC.Render.drawMinimap(s, $('minimap'), G.overlay, R.viewportCorners(s)); }
   }
@@ -130,6 +142,17 @@
     const p = (clock % 300000) / 300000;
     const ramp = (a, b) => { const u = SC.clamp((p - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
     return p < 0.75 ? ramp(0.52, 0.64) : 1 - ramp(0.88, 1);
+  }
+
+  // Wetter: alle 4 Minuten Spielzeit gibt es mit 35 % Wahrscheinlichkeit einen Schauer von gut einer Minute,
+  // im Winter als Schnee. Ergebnis: G.rain bzw. G.snow (0..1)
+  function weatherAt(s) {
+    G.rain = G.snow = 0;
+    if (!G.weatherOn) return;
+    const cyc = 240000, idx = Math.floor(G.clock / cyc), p = (G.clock % cyc) / 1000;
+    if (SC.hash(idx * 977 + (s.seed % 1000)) > 0.35) return;
+    const k = SC.clamp(Math.min((p - 60) / 12, (150 - p) / 12), 0, 1);
+    if (SC.seasonOf(s.month) === 0) G.snow = k; else G.rain = k;
   }
 
   G.startGame = function (s) {
@@ -293,11 +316,19 @@
     const pb = $('pauseBadge');
     pb.textContent = t('pause.badge');
     pb.classList.toggle('hidden', !(G.s && G.speed === 0));
+    document.body.classList.toggle('paused', !!(G.s && G.speed === 0));
   }
   function jumpTo(loc) {
+    if (loc.ov) G.setOverlay(loc.ov);
+    G.infoTile = { x: loc.x, y: loc.y };
+    renderInfo();
     R.centerOn(loc.x + 0.5, loc.y + 0.5);
     if (R.view.ts < R.DEFAULT_TS * 0.8) R.zoomAt(R.cw / 2, R.ch / 2, R.DEFAULT_TS / R.view.ts);
     mmTimer = 1000;
+  }
+  function setSound(on) {
+    SC.Audio.setEnabled(on);
+    SC.Storage.setPref('sound', on);
   }
   function undo() {
     if (!G.s) return;
@@ -307,6 +338,7 @@
     updateTopbar(); updatePreview();
     mmTimer = 1000;
     toast(t('undo.done', { v: SC.fmtMoney(refund) }), 'info', 2200);
+    SC.Audio.play('undo');
   }
 
   // Checkliste "Erste Schritte" für neue Städte
@@ -344,7 +376,9 @@
     const st = s.stats;
     $('cityName').textContent = s.name;
     $('cityClass').textContent = SC.cityClass(st.pop);
-    $('statDate').textContent = '📅 ' + SC.dateStr(s);
+    const season = SC.seasonOf(s.month);
+    $('statDate').textContent = ['❄️', '🌸', '☀️', '🍂'][season] + ' ' + SC.dateStr(s);
+    $('statDate').title = t('tb.date') + ' – ' + t('season')[season];
     const m = $('statMoney');
     const net = Sim.estimateBudget(s).net;
     m.innerHTML = '💶 ' + SC.fmtMoney(s.money) + ' <small class="' + (net < 0 ? 'negc' : 'pos') + '" title="' + esc(t('tb.net')) + '">' + (net >= 0 ? '+' : '') + SC.fmtMoney(net) + '</small>';
@@ -499,7 +533,7 @@
       const c = Act.check(s, tool, o.x, o.y);
       G.preview = { tiles: [{ x: o.x, y: o.y, c }], size: bt.size, radius: bt.radius, cx: o.x + bt.size / 2, cy: o.y + bt.size / 2, ghost: bt.id };
       total = c; invalid = c < 0;
-      text = bt.name + ' · ' + (c === -2 ? t('pv.lockedFrom', { n: bt.minPop }) : c < 0 ? t('pv.notHere') : SC.fmtMoney(c));
+      text = bt.name + ' · ' + (c === -2 ? t('pv.lockedFrom', { n: bt.minPop }) : c === -4 ? t('pv.unique') : c === -5 ? t('pv.coast') : c < 0 ? t('pv.notHere') : SC.fmtMoney(c));
     } else {
       const c = Act.check(s, tool, G.hover.x, G.hover.y);
       G.preview = { tiles: [{ x: G.hover.x, y: G.hover.y, c }] };
@@ -534,11 +568,17 @@
     const r = Act.apply(s, G.tool, o.x, o.y);
     SC.Undo.commit(s, snap);
     if (r === -1) toast(t('toast.noSpace', { b: bt.name }), 'warn');
+    if (r === -4) toast(t('toast.unique', { b: bt.name }), 'warn');
+    if (r === -5) toast(t('toast.coast', { b: bt.name }), 'warn');
+    if (r < 0 && r !== -3 && r !== -2) SC.Audio.play('error');
     finishAction(r > 0 ? r : 0, r === -3, r === -2, r > 0 ? bt : null);
   }
   function finishAction(spent, noMoney, locked, bt) {
     const s = G.s;
     if (spent > 0) floatText('−' + SC.fmtMoney(spent), true);
+    const tool = G.tool;
+    if (spent > 0) SC.Audio.play(tool.id === 'bulldoze' ? 'bulldoze' : tool.id === 'road' || tool.id === 'wire' ? 'road' : tool.zone ? 'zone' : 'build');
+    else if (noMoney || locked) SC.Audio.play('error');
     if (noMoney) toast(t('toast.noMoney'), 'bad');
     if (locked) toast(t('toast.locked'), 'warn');
     if (bt && bt.power && !s.flags.firstPlant) {
@@ -582,6 +622,7 @@
           else G.setTool('query');
           return;
       }
+      if (k === 'm') { setSound(!SC.Audio.enabled); toast(t(SC.Audio.enabled ? 'toast.soundOn' : 'toast.soundOff'), 'info', 1800); return; }
       if (k === 'n') { G.dayNight = !G.dayNight; SC.Storage.setPref('daynight', G.dayNight); toast(t(G.dayNight ? 'toast.dayNightOn' : 'toast.dayNightOff'), 'info', 1800); return; }
       if (k === 'v') { G.setViewMode(R.is3D ? '2d' : '3d'); return; }
       if (e.key === ',' || k === 'z') { G.rotateView(-1); return; }
@@ -624,6 +665,9 @@
       html += row(t('i.roadAccess'), s.roadDist[i] <= 3 ? yes + t('i.yes') : no + t('i.noRoad'));
       html += env();
       if (z === 1) html += row(t('i.school'), Math.round(s.cov.school[i] * 100) + '%') + row(t('i.hospital'), Math.round(s.cov.hospital[i] * 100) + '%');
+      const gi = Sim.growthInfo(s, i);
+      html = '<div class="growth"><b>' + t('gr.title') + '</b>' +
+        gi.items.map(it => '<div class="gi' + (it.good ? ' good' : '') + '">' + (it.good ? '✅ ' : '⚠️ ') + esc(t(it.k, it.p || undefined)) + '</div>').join('') + '</div>' + html;
     } else if (k === K.BUILDING) {
       const b = SC.buildingAt(s, i), bt = SC.BTYPES[b.t];
       title = bt.icon + ' ' + esc(bt.name);
@@ -667,14 +711,15 @@
     if (entry.type === 'bad' || entry.type === 'good') toast(SC.msgText(entry) + (loc ? ' 📍' : ''), entry.type, loc ? 6000 : 0, loc ? () => jumpTo(loc) : null);
   }
   function entryLoc(entry) {
-    return entry.k === 'msg.fire' && entry.p ? { x: +entry.p.x, y: +entry.p.y } : null;
+    return entry.p && entry.p.x != null ? { x: +entry.p.x, y: +entry.p.y, ov: entry.p.ov || null } : null;
   }
   function setTicker(entry) {
     const tk = $('ticker');
     G.tickerLoc = entryLoc(entry);
     tk.className = entry.type || '';
-    tk.title = t(G.tickerLoc ? 'ticker.jump' : 'ticker.title');
-    tk.innerHTML = '<span class="d">' + esc(SC.msgDate(entry)) + '</span>' + (G.tickerLoc ? '📍 ' : '') + esc(SC.msgText(entry));
+    tk.title = t(G.tickerLoc ? (G.tickerLoc.ov ? 'ticker.jumpOv' : 'ticker.jump') : 'ticker.title');
+    tk.innerHTML = '<span class="d">' + esc(SC.msgDate(entry)) + '</span>' + (G.tickerLoc ? '📍 ' : '') +
+      (entry.type === 'voice' ? '💬 <i>' + esc(t('voice.prefix')) + ':</i> ' : '') + esc(SC.msgText(entry));
   }
   function toast(msg, type, ms, onClick) {
     const el = document.createElement('div');
@@ -940,7 +985,7 @@
       '</div><div class="sidehead">' + t('st.chPop') + '</div><canvas class="chart" id="chPop"></canvas>' +
       '<div class="sidehead">' + t('st.chMoney') + '</div><canvas class="chart" id="chMoney"></canvas>' +
       '<div class="sidehead">' + t('st.news') + '</div><div class="log">' +
-      s.log.slice().reverse().map(e => '<div class="' + e.type + '"><span class="note">' + esc(SC.msgDate(e)) + '</span> ' + esc(SC.msgText(e)) + '</div>').join('') + '</div>';
+      s.log.slice().reverse().map(e => '<div class="' + e.type + '"><span class="note">' + esc(SC.msgDate(e)) + '</span> ' + (e.type === 'voice' ? '💬 ' : '') + esc(SC.msgText(e)) + '</div>').join('') + '</div>';
     openDialog('📈 ' + t('st.title') + ' – ' + esc(s.name), html, { width: '680px' });
     chart($('chPop'), s.history.map(h => h.pop), '#3fbf5a', v => SC.fmtNum(v));
     chart($('chMoney'), s.history.map(h => h.money), '#ffb703', v => SC.fmtMoney(v));
@@ -980,6 +1025,8 @@
       '<label>' + t('se.city') + '</label><input type="text" id="seName" maxlength="40" value="' + esc(s.name) + '">' +
       '<label>' + t('se.disasters') + '</label><label><input type="checkbox" id="seDis"' + (s.disasters ? ' checked' : '') + '> ' + t('se.fires') + '</label>' +
       '<label>' + t('se.autosave') + '</label><label><input type="checkbox" id="seAuto"' + (s.autosave ? ' checked' : '') + '> ' + t('se.autoDesc') + '</label>' +
+      '<label>' + t('se.sound') + '</label><label><input type="checkbox" id="seSnd"' + (SC.Audio.enabled ? ' checked' : '') + '> ' + t('se.soundDesc') + '</label>' +
+      '<label>' + t('se.weather') + '</label><label><input type="checkbox" id="seWx"' + (G.weatherOn ? ' checked' : '') + '> ' + t('se.weatherDesc') + '</label>' +
       '<label>' + t('se.daynight') + '</label><label><input type="checkbox" id="seDn"' + (G.dayNight ? ' checked' : '') + '> ' + t('se.daynightDesc') + '</label>' +
       '<label>' + t('se.language') + '</label>' + langPicker('seLang') +
       '</div><div class="actions"><button class="btn" id="seBack">' + t('btn.back') + '</button><button class="btn primary" id="seOk">' + t('se.apply') + '</button></div>';
@@ -991,6 +1038,9 @@
       s.disasters = $('seDis').checked;
       s.autosave = $('seAuto').checked;
       G.dayNight = $('seDn').checked;
+      G.weatherOn = $('seWx').checked;
+      SC.Storage.setPref('weather', G.weatherOn);
+      setSound($('seSnd').checked);
       SC.Storage.setPref('daynight', G.dayNight);
       updateTopbar();
       closeDialog();
