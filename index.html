@@ -33,12 +33,20 @@
     <button id="btnRotL" class="tb" data-i18n-title="tb.rotL">⟲</button>
     <button id="btnRotR" class="tb" data-i18n-title="tb.rotR">⟳</button>
     <button id="btnView" class="tb">🗺️ <span class="t">2D</span></button>
-    <button id="btnBudget" class="tb">💰 <span class="t" data-i18n="tb.budget">Haushalt</span></button>
-    <button id="btnStats" class="tb">📈 <span class="t" data-i18n="tb.stats">Statistik</span></button>
-    <button id="btnSave" class="tb">💾 <span class="t" data-i18n="tb.save">Speichern</span></button>
+    <button id="btnCouncil" class="tb" data-i18n-title="city.council">🏛️ <span id="approval"></span></button>
+    <button id="btnBudget" class="tb" data-i18n-title="tb.budget">💰 <span class="t" data-i18n="tb.budget">Haushalt</span></button>
+    <button id="btnStats" class="tb" data-i18n-title="tb.stats">📈 <span class="t" data-i18n="tb.stats">Statistik</span></button>
+    <button id="btnSave" class="tb" data-i18n-title="tb.save">💾 <span class="t" data-i18n="tb.save">Speichern</span></button>
     <button id="btnHelp" class="tb" data-i18n-title="tb.help">❓</button>
   </header>
 
+  <div id="cityActions" class="hidden">
+    <button data-a="plan" data-i18n-title="city.plan">📐</button>
+    <button data-a="photo" data-i18n-title="city.photo">📷</button>
+    <button data-a="timeline" data-i18n-title="city.timeline">📖</button>
+  </div>
+  <section id="modeBar" class="hidden"></section>
+  <button id="cityNews" class="hidden"></button>
   <nav id="toolbar" class="hidden"></nav>
 
   <aside id="side" class="hidden">
@@ -63,11 +71,14 @@
 
   <script src="js/data.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/city.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/council.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/render.js"></script>
   <script src="js/render3d.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/panels.js"></script>
   <script src="js/ui.js"></script>
   <script>SC.Game.init();</script>
 </body>

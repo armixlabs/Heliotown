@@ -73,6 +73,7 @@
       case 'undo': tone(520, 0.08, 'sine', 0.07, 390); tone(390, 0.1, 'sine', 0.06, 300, 0.06); break;
       case 'click': tone(1200, 0.03, 'sine', 0.03); break;
       case 'chime': [523, 659, 784, 1046].forEach((f, k) => tone(f, 0.5, 'sine', 0.09, null, k * 0.11)); break;
+      case 'thunder': burst(1.7,90,0.65,0.62,0.3); burst(1.1,150,0.5,0.3,0.54); break;
       case 'alarm': for (let k = 0; k < 3; k++) { tone(740, 0.18, 'sawtooth', 0.035, null, k * 0.36); tone(587, 0.18, 'sawtooth', 0.035, null, k * 0.36 + 0.18); } break;
     }
   };

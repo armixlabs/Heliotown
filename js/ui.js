@@ -13,6 +13,10 @@
     night: 0, clock: 0, dayNight: true, tickerLoc: null, guideKey: '', guideShown: false
   };
 
+  let panels;
+  function refresh(){
+    Sim.recomputeAll(G.s); updateTopbar(); updatePreview(); mmTimer=1000;
+  }
   const OVERLAYS = [
     [null, '🗺️', 'ov.none'], ['power', '⚡', 'ov.power'], ['roads', '🛣️', 'ov.roads'], ['pollution', '🏭', 'ov.pollution'],
     ['crime', '🚨', 'ov.crime'], ['landValue', '💎', 'ov.landValue'], ['traffic', '🚗', 'ov.traffic'], ['police', '🚓', 'ov.police'],
@@ -49,6 +53,8 @@
     applyStaticTexts();
     buildToolbar();
     buildOverlays();
+    window.addEventListener('resize',()=>$('topbar').classList.remove('compact'));
+    panels=SC.panels({G,open:openDialog,close:closeDialog,jump:jumpTo,refresh,row,chart,renderer:()=>R});
     bindTopbar();
     bindCanvas();
     bindKeys();
@@ -56,7 +62,11 @@
     $('minimap').addEventListener('pointermove', e => { if (e.buttons & 1) minimapJump(e); });
     SC.on('notify', onNotify);
     SC.on('newYear', () => autosave(true));
-    SC.on('milestone', idx => { toast(t('toast.milestone', { cls: '@class.' + idx }), 'good', 5000); SC.Audio.play('chime'); });
+    const celebrate=()=>{ G.fireworks=performance.now()+4100; SC.Audio.play('chime'); };
+    SC.on('milestone',celebrate);
+    SC.on('celebrate',celebrate);
+    // Bei hohem Spieltempo bleibt Gelegenheit, auf kurze Krisen zu reagieren.
+    SC.on('emergency',s=>{ if(G.s===s && G.speed>1) G.setSpeed(1); });
     SC.on('unlock', () => SC.Audio.play('chime'));
     SC.on('fire', () => SC.Audio.play('alarm'));
     window.addEventListener('beforeunload', () => autosave(true));
@@ -116,8 +126,12 @@
       if (n > 0 && G.drag) updatePreview();
       G.clock += dt;
     }
-    G.night = G.dayNight ? nightAt(G.clock) : 0;
+    G.sun=G.mode==='photo'?G.photoTime:G.dayNight?(G.clock%300000)/300000:.32;
+    G.night=nightAt(G.sun*300000);
     weatherAt(s);
+    if(G.weatherOn && s.effects.has('storm')) G.rain=1;
+    if(G.weatherOn && s.effects.has('snow')) G.snow=1;
+    if(G.mode==='photo') G.hover=null;
     if (s.changed) Sim.afterEdit(s);
     R.clampView(s);
     // Auf langsamen Rechnern nur jedes zweite Bild zeichnen (wird automatisch erkannt)
@@ -156,17 +170,21 @@
   }
 
   G.startGame = function (s) {
-    G.s = s;
+    $('topbar').classList.remove('compact');
+    if($('toolSearch').value) buildToolbar();
+    $('toolbar').scrollTop=0;
+    G.s=s; G.thunder=null; G.fireworks=0; $('toasts').replaceChildren();
     SC.Undo.clear();
     G.clock = 0; G.guideKey = ''; G.guideShown = false; G.tickerLoc = null;
     Sim.recomputeAll(s);
+    if(!s.civic.frames.length) SC.Civic.record(s);
     R.setState(s);
     R.view.ts = R.DEFAULT_TS;
     // Kamera auf bebautes Gebiet oder Kartenmitte
     let sx = 0, sy = 0, n = 0;
     for (let i = 0; i < s.N; i++) if (s.kind[i] !== K.EMPTY) { sx += i % s.W; sy += (i / s.W) | 0; n++; }
     if (n) R.centerOn(sx / n, sy / n); else R.centerOn(s.W / 2, s.H / 2);
-    ['topbar', 'toolbar', 'side', 'ticker'].forEach(id => $(id).classList.remove('hidden'));
+    ['topbar', 'toolbar', 'side', 'ticker','cityActions'].forEach(id => $(id).classList.remove('hidden'));
     closeDialog();
     G.setTool('query');
     G.setOverlay(null);
@@ -214,7 +232,13 @@
   // ======================= Werkzeuge =======================
   function buildToolbar() {
     const tb = $('toolbar');
-    tb.innerHTML = '';
+    tb.innerHTML = '<input id="toolSearch" type="search" placeholder="'+t('city.seek')+'" aria-label="'+t('city.seek')+'">';
+    $('toolSearch').oninput=e=>{
+      const q=e.target.value.toLowerCase();
+      for(const b of tb.querySelectorAll('.tool')) b.hidden=!SC.TOOL[b.dataset.tool].name.toLowerCase().includes(q);
+      for(const h of tb.querySelectorAll('.tgroup')) h.hidden=!!q;
+    };
+    $('toolSearch').onkeydown=e=>{if(e.key==='Escape'){e.target.value='';e.target.oninput(e);e.target.blur();}};
     let group = null;
     for (const tool of SC.TOOLS) {
       if (tool.group !== group) {
@@ -241,7 +265,7 @@
     if (tool.cost) html += r(t('tt.cost'), SC.fmtMoney(tool.cost) + (tool.drag && !bt ? ' ' + t('tt.perTile') : ''));
     if (tool.id === 'road') html += r(t('tt.bridge'), SC.fmtMoney(SC.COST.bridge) + ' ' + t('tt.perTile'));
     if (bt) {
-      html += r(t('i.upkeep'), t('i.perMonth', { v: SC.fmtMoney(bt.upkeep) }));
+      html += r(t('i.upkeep'), t('i.perMonth', { v: SC.fmtMoney(SC.Civic.upkeep(G.s,bt),2) }));
       html += r(t('tt.size'), bt.size + '×' + bt.size);
       if (bt.power) html += r(t('i.output'), t('i.tiles', { n: bt.power }));
       if (bt.radius) html += r(t('i.range'), t('i.tiles', { n: bt.radius }));
@@ -257,7 +281,7 @@
   function hideToolTip() { $('tooltip').classList.add('hidden'); }
 
   G.setTool = function (id) {
-    G.tool = SC.TOOL[id];
+    G.tool = SC.TOOL[id];hideToolTip();
     G.drag = null;
     document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === id));
     $('view').style.cursor = id === 'query' ? 'grab' : 'crosshair';
@@ -308,6 +332,7 @@
   }
   G.setSpeed = function (n) {
     if (n > 0) G.lastSpeed = n;
+    if(G.mode) return;
     G.speed = n;
     document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.speed === n));
     updatePause();
@@ -374,6 +399,7 @@
     const s = G.s;
     if (!s) return;
     const st = s.stats;
+    panels.update();
     $('cityName').textContent = s.name;
     $('cityClass').textContent = SC.cityClass(st.pop);
     const season = SC.seasonOf(s.month);
@@ -387,8 +413,10 @@
     updateGuide();
     $('statPop').textContent = '👥 ' + SC.fmtNum(st.pop);
     const p = $('statPower');
-    p.textContent = '⚡ ' + SC.fmtNum(Math.min(s.power.demand, s.power.capacity)) + ' / ' + SC.fmtNum(s.power.capacity);
-    p.classList.toggle('warn', s.power.demand > s.power.capacity);
+    p.textContent = '⚡ ' + SC.fmtNum(s.power.used) + ' / ' + SC.fmtNum(s.power.capacity);
+    p.classList.toggle('warn', s.power.used < s.power.demand);
+    const top=$('topbar');
+    if(!G.mode && top.clientWidth>0 && top.scrollWidth>top.clientWidth) top.classList.add('compact');
     for (const z of ['r', 'c', 'i']) {
       const v = s.demand[z];
       const el = document.querySelector('#rci .bar[data-z=' + z + '] i');
@@ -522,6 +550,10 @@
     if (G.drag) {
       const pv = Act.preview(s, tool, dragTiles());
       G.preview = { tiles: pv.tiles, ghost: tool.building || 0 };
+      if(tool.building && pv.tiles.length===1){
+        G.preview.radius=SC.BTYPES[tool.building].radius;
+        G.preview.cx=pv.tiles[0].x+.5;G.preview.cy=pv.tiles[0].y+.5;
+      }
       total = pv.total;
       invalid = pv.tiles.every(p => p.c < 0);
       const d = G.drag;
@@ -540,12 +572,23 @@
       total = c; invalid = c < 0;
       text = tool.name + ' · ' + (c < 0 ? t('pv.notHere') : SC.fmtMoney(c));
     }
+    const pv=G.preview;
+    if(pv.radius && !invalid){
+      let residents=0;
+      for(let y=Math.max(0,Math.floor(pv.cy-pv.radius));y<Math.min(s.H,pv.cy+pv.radius);y++){
+        for(let x=Math.max(0,Math.floor(pv.cx-pv.radius));x<Math.min(s.W,pv.cx+pv.radius);x++){
+          const i=y*s.W+x;
+          if(s.zone[i]===1 && Math.hypot(x+.5-pv.cx,y+.5-pv.cy)<=pv.radius) residents+=SC.Civic.capacity(s,1,s.lvl[i]);
+        }
+      }
+      text+=' · '+t('city.reach',{n:residents});
+    }
     if (total > s.money) { invalid = true; text += ' · ' + t('pv.tooExpensive'); }
     tip.textContent = text;
     tip.classList.toggle('bad', invalid);
     tip.classList.remove('hidden');
-    tip.style.left = (G.mouse.x + 16) + 'px';
-    tip.style.top = (G.mouse.y + 18) + 'px';
+    tip.style.left = Math.max(0,Math.min(innerWidth-tip.offsetWidth-6,G.mouse.x+16))+'px';
+    tip.style.top = Math.min(innerHeight-tip.offsetHeight-6,G.mouse.y+18)+'px';
   }
 
   function applyDrag() {
@@ -595,13 +638,19 @@
   function bindKeys() {
     document.addEventListener('keydown', e => {
       const tag = e.target.tagName;
+      if(e.key==='Escape' && G.dialogOpen && G.s){closeDialog();return;}
+      if(e.key==='Escape' && G.mode==='photo'){panels.leave(false);return;}
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (G.dialogOpen) {
-        if (e.key === 'Escape' && G.s) closeDialog();
-        return;
-      }
+      if(G.dialogOpen)return;
       if (!G.s) return;
       const k = e.key.toLowerCase();
+      if(G.mode && k==='escape'){panels.leave(false);return;}
+      if(G.mode && (k===' '||'0123p'.includes(k))) {e.preventDefault();return;}
+      if (G.mode && (e.ctrlKey || e.metaKey) && (k === 's' || (G.mode === 'photo' && k === 'z'))) {
+        e.preventDefault();
+        return;
+      }
+      if(G.mode==='photo' && !['arrowup','arrowdown','arrowleft','arrowright','+','-','=','_','z','x','v'].includes(k)) return;
       if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); quickSave(); return; }
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); undo(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -637,6 +686,7 @@
   function showInfo(tile) {
     const s = G.s;
     if (tile.x < 0 || tile.y < 0 || tile.x >= s.W || tile.y >= s.H) return;
+    if(G.mode==='photo') return;
     G.infoTile = tile;
     renderInfo();
   }
@@ -659,7 +709,7 @@
     if (k === K.ZONE) {
       const z = s.zone[i], l = s.lvl[i];
       title = SC.ZONE_NAMES[z] + ' – ' + t('lvl.' + z)[l];
-      html += row(z === 1 ? t('i.residents') : t('i.jobs'), SC.fmtNum(SC.CAPACITY[z][l]));
+      html += row(z === 1 ? t('i.residents') : t('i.jobs'), SC.fmtNum(SC.Civic.capacity(s,z,l)));
       html += row(t('i.level'), l + ' / 3');
       html += row(t('i.power'), s.powered[i] ? yes + t('i.powered') : no + t('i.noPower'));
       html += row(t('i.roadAccess'), s.roadDist[i] <= 3 ? yes + t('i.yes') : no + t('i.noRoad'));
@@ -671,21 +721,22 @@
     } else if (k === K.BUILDING) {
       const b = SC.buildingAt(s, i), bt = SC.BTYPES[b.t];
       title = bt.icon + ' ' + esc(bt.name);
-      html += row(t('i.upkeep'), t('i.perMonth', { v: SC.fmtMoney(bt.upkeep) }));
+      html += row(t('i.upkeep'), t('i.perMonth', { v: SC.fmtMoney(SC.Civic.upkeep(G.s,bt),2) }));
       if (bt.power) {
         html += row(t('i.output'), t('i.tiles', { n: bt.power }));
         html += row(t('i.grid'), SC.fmtNum(s.power.used) + ' / ' + SC.fmtNum(s.power.capacity));
         if (bt.pollution) html += row(t('i.env'), t('i.heavyPol'));
-      } else if (bt.key !== 'park') {
-        html += row(t('i.power'), s.powered[i] ? yes + t('i.powered') : no + t('i.noPower'));
+      } else if (!SC.freePower(bt)) {
+        html += row(t('i.power'), SC.Civic.working(s,b) ? yes + t('i.powered') : no + t('i.noPower'));
       }
       if (bt.radius) html += row(t('i.range'), t('i.tiles', { n: bt.radius }));
       html += '<div class="note" style="margin-top:6px">' + esc(bt.desc) + '</div>';
     } else if (SC.isRoad(k)) {
       title = ter === T.WATER ? t('i.bridge') : t('i.road');
+      if(s.street[i]) title=t('tool.'+['','avenue','express','cycle'][s.street[i]]);
       if (k === K.ROADWIRE) title += t('i.withWire');
       html += row(t('i.traffic'), Math.round(s.traffic[i] / 2.55) + '%' + meter(s.traffic[i] / 160, '#ffb703'));
-      html += row(t('i.upkeep'), t('i.perMonth', { v: SC.fmtMoney(ter === T.WATER ? 0.6 : 0.08, 2) }));
+      html += row(t('i.upkeep'), t('i.perMonth', { v: SC.fmtMoney((ter === T.WATER ? 0.6 : s.street[i] ? .20 : .08)*(1+.15*s.civic.difficulty), 2) }));
     } else if (k === K.WIRE) {
       title = t('i.wire');
       html += row(t('i.power'), s.powered[i] ? yes + t('i.live') : no + t('i.notConnected'));
@@ -708,6 +759,11 @@
   function onNotify(entry) {
     setTicker(entry);
     const loc = entryLoc(entry);
+    if(entry.k==='msg.unlock'){
+      const active=$('toasts').querySelector('.unlocks:not(.out)');
+      if(active){ active.textContent+=' · '+t(entry.p.b.slice(1));return; }
+      toast(SC.msgText(entry),'good');$('toasts').lastChild.classList.add('unlocks');return;
+    }
     if (entry.type === 'bad' || entry.type === 'good') toast(SC.msgText(entry) + (loc ? ' 📍' : ''), entry.type, loc ? 6000 : 0, loc ? () => jumpTo(loc) : null);
   }
   function entryLoc(entry) {
@@ -727,7 +783,7 @@
     el.textContent = msg;
     if (onClick) el.addEventListener('click', () => { onClick(); el.remove(); });
     $('toasts').appendChild(el);
-    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+    while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, ms || 3800);
   }
   G.toast = toast;
@@ -759,7 +815,7 @@
     return d;
   }
   function closeDialog() {
-    $('modal').classList.add('hidden');
+    panels.stop(); $('modal').classList.add('hidden');
     $('dialog').innerHTML = '';
     G.dialogOpen = false;
   }
@@ -771,12 +827,13 @@
   function showMainMenu() {
     const saves = SC.Storage.list();
     const auto = saves.find(e => e.id === 'auto');
-    let html = '<div class="menu"><div class="logo"><span class="s">☀️</span> Heliotown</div>' +
+    let html = '<div class="menu"><div class="logo"><span class="s">☀️</span> Heliotown</div><small>v' + SC.RELEASE + '</small>' +
       '<p class="tag">' + t('app.tagline') + '</p>';
     if (G.s) html += '<button class="btn primary mbtn" data-a="resume">▶ ' + t('menu.resume') + '</button>';
     else if (auto) html += '<button class="btn primary mbtn" data-a="continue">▶ ' + t('menu.continue') + '<span class="cont">' +
       esc(auto.city) + ' · ' + esc(auto.date) + ' · ' + t('menu.residents', { n: auto.pop }) + '</span></button>';
     html += '<button class="btn mbtn' + (!G.s && !auto ? ' primary' : '') + '" data-a="new">🏗️ ' + t('menu.new') + '</button>' +
+      '<button class="btn mbtn" data-a="demo">🎡 '+t('city.demo')+'<span class="cont">'+t('city.demoNote')+'</span></button>'+
       '<button class="btn mbtn" data-a="load">📂 ' + t('menu.load') + '</button>' +
       '<button class="btn mbtn" data-a="import">📥 ' + t('menu.import') + '</button>' +
       (G.s ? '<button class="btn mbtn" data-a="settings">⚙️ ' + t('menu.settings') + '</button>' : '') +
@@ -789,6 +846,11 @@
       if (a === 'resume') closeDialog();
       else if (a === 'continue') loadSlot('auto');
       else if (a === 'new') showNewGame();
+      else if(a==='demo'){
+        if(G.s && !confirm(t('ng.confirm'))) return;
+        if(G.s)autosave(true);
+        G.startGame(SC.sampleCity());R.centerOn(31,30);G.setSpeed(0);
+      }
       else if (a === 'load') showSaveLoad(G.s ? 'save' : 'load');
       else if (a === 'import') $('fileInput').click();
       else if (a === 'settings') showSettings();
@@ -842,12 +904,19 @@
     try { SC.Storage.save('auto', G.s, 'auto'); toast(t('toast.quickSaved'), 'good', 2000); }
     catch (e) { toast(t('toast.saveFail', { e: e.message }), 'bad'); }
   }
+  let failedAutosave = null;
   function autosave(silent) {
     if (!G.s || !G.s.autosave) return;
     try {
-      SC.Storage.save('auto', G.s, 'auto');
+      SC.Storage.save('auto', panels.original(), 'auto');
+      failedAutosave = null;
       if (!silent) toast(t('toast.autosaved'), 'info', 1800);
-    } catch (e) { if (!silent) toast(t('toast.autosaveFail'), 'bad'); }
+    } catch (e) {
+      // Das Fotoalbum kann den Browserspeicher füllen. Pro Stadt einmal warnen,
+      // bis das automatische Speichern wieder erfolgreich war.
+      if (failedAutosave !== panels.original()) toast(t('toast.autosaveFail'), 'bad', 9000);
+      failedAutosave = panels.original();
+    }
   }
   function loadSlot(id) {
     try {
@@ -947,27 +1016,121 @@
   // ---------- Haushalt ----------
   function showBudget() {
     const s = G.s;
-    const html = '<div class="form" style="grid-template-columns:140px 1fr 50px">' +
-      '<label>' + t('bd.tax') + '</label><input type="range" id="bTax" min="0" max="20" step="1" value="' + s.tax + '"><b id="bTaxV">' + s.tax + '%</b></div>' +
-      '<p class="note" id="bTaxHint"></p><table class="tbl" id="bTable"></table>' +
-      '<p class="note">' + t('bd.note') + '</p>' +
-      '<div class="actions"><button class="btn primary" id="bOk">' + t('btn.ok') + '</button></div>';
+    const c = s.civic;
+    const slider = (key, name, value, min, max, step) =>
+      '<label>' +
+      name +
+      '</label><input aria-label="' +
+      name +
+      '" type="range" data-rate="' +
+      key +
+      '" min="' +
+      min +
+      '" max="' +
+      max +
+      '" step="' +
+      step +
+      '" value="' +
+      value +
+      '"><b>' +
+      value +
+      '%</b>';
+    const html =
+      '<div class="form fiscal">' +
+      c.rates.map((v, i) => slider(i, SC.ZONE_NAMES[i + 1], v, 0, 20, 1)).join('') +
+      '<strong>' +
+      t('city.funding') +
+      '</strong><span></span><i></i>' +
+      Object.entries(c.funding)
+        .map(([k, v]) => slider(k, t('ov.' + k), v, 50, 150, 10))
+        .join('') +
+      '</div>' +
+      '<p class="note">' +
+      t('city.budget') +
+      '</p><div class="actions"><button class="btn small" id="borrow">' +
+      t('city.loan') +
+      ' +' +
+      SC.fmtMoney(5000) +
+      '</button><button class="btn small" id="repay">' +
+      t('city.repay') +
+      ' ' +
+      SC.fmtMoney(5000) +
+      '</button></div>' +
+      '<table class="tbl" id="bTable"></table>' +
+      '<p class="note">' +
+      t('bd.note') +
+      '</p>' +
+      '<div class="actions"><button class="btn primary" id="bOk">' +
+      t('btn.ok') +
+      '</button></div>';
     openDialog('💰 ' + t('bd.title'), html);
     const render = () => {
       Sim.computeDemand(s);
       const b = Sim.estimateBudget(s);
-      $('bTaxV').textContent = s.tax + '%';
-      $('bTaxHint').textContent = t(s.tax <= 4 ? 'bd.hint1' : s.tax <= 8 ? 'bd.hint2' : s.tax <= 12 ? 'bd.hint3' : 'bd.hint4');
-      const r = (n, v, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + n + '</td><td class="num ' + (v < 0 ? 'negc' : v > 0 ? 'pos' : '') + '">' + SC.fmtMoney(v) + '</td></tr>';
+      $('borrow').disabled = c.debt >= 25000;
+      $('repay').disabled = c.debt < 5000 || s.money < 5000;
+      const r = (n, v, cls) =>
+        '<tr' +
+        (cls ? ' class="' + cls + '"' : '') +
+        '><td>' +
+        n +
+        '</td><td class="num ' +
+        (v < 0 ? 'negc' : v > 0 ? 'pos' : '') +
+        '">' +
+        SC.fmtMoney(v) +
+        '</td></tr>';
       $('bTable').innerHTML =
-        '<tr><td colspan="2" class="note">' + t('bd.forecastMonth') + '</td></tr>' +
-        r('🏛️ ' + t('bd.taxIncome'), b.income) + r('🛣️ ' + t('bd.roads'), -b.roads) + r('⚡ ' + t('bd.plants'), -b.power) +
-        r('🏥 ' + t('bd.services'), -b.services) + r(t('bd.net'), b.net, 'sum') + r(t('bd.year'), b.net * 12) +
-        '<tr><td>' + t('bd.last') + '</td><td class="num ' + (s.budget.net < 0 ? 'negc' : 'pos') + '">' + SC.fmtMoney(s.budget.net || 0) + '</td></tr>' +
-        '<tr class="sum"><td>💶 ' + t('bd.cash') + '</td><td class="num">' + SC.fmtMoney(s.money) + '</td></tr>';
+        '<tr><td colspan="2" class="note">' +
+        t('bd.forecastMonth') +
+        '</td></tr>' +
+        r('🏛️ ' + t('bd.taxIncome'), b.income) +
+        r('🛣️ ' + t('bd.roads'), -b.roads) +
+        r('⚡ ' + t('bd.plants'), -b.power) +
+        r('🏥 ' + t('bd.services'), -b.services) +
+        r(t('city.tourism'), b.tourism) +
+        r(t('city.events'), b.events) +
+        r(t('city.laws'), -b.policy) +
+        r(t('city.interest'), -b.interest) +
+        r(t('bd.net'), b.net, 'sum') +
+        r(t('bd.year'), b.net * 12) +
+        r(t('city.debt'), -c.debt) +
+        '<tr><td>' +
+        t('bd.last') +
+        '</td><td class="num ' +
+        (s.budget.net < 0 ? 'negc' : 'pos') +
+        '">' +
+        SC.fmtMoney(s.budget.net || 0) +
+        '</td></tr>' +
+        '<tr class="sum"><td>💶 ' +
+        t('bd.cash') +
+        '</td><td class="num">' +
+        SC.fmtMoney(s.money) +
+        '</td></tr>';
     };
     render();
-    $('bTax').addEventListener('input', e => { s.tax = +e.target.value; render(); updateTopbar(); });
+    $('dialog')
+      .querySelectorAll('[data-rate]')
+      .forEach(
+        (input) =>
+          (input.oninput = () => {
+            const k = input.dataset.rate,
+              v = +input.value;
+            if (k in c.funding) c.funding[k] = v;
+            else c.rates[+k] = v;
+            s.tax = c.rates[0];
+            input.nextElementSibling.textContent = v + '%';
+            refresh();
+            render();
+          })
+      );
+    function credit(amount) {
+      c.debt += amount;
+      s.money += amount;
+      refresh();
+      render();
+    }
+    $('borrow').onclick = () => credit(5000);
+    $('repay').onclick = () => credit(-5000);
     $('bOk').addEventListener('click', closeDialog);
   }
 
@@ -1036,6 +1199,7 @@
     $('seOk').addEventListener('click', () => {
       s.name = $('seName').value.trim() || s.name;
       s.disasters = $('seDis').checked;
+      if(!s.disasters) SC.Civic.cancelCrises(s);
       s.autosave = $('seAuto').checked;
       G.dayNight = $('seDn').checked;
       G.weatherOn = $('seWx').checked;
@@ -1049,7 +1213,7 @@
 
   // ---------- Hilfe ----------
   function showHelp() {
-    const html = '<div class="help">' + t('help.html') + '</div>' +
+    const html = '<div class="help"><p>'+t('city.intro')+'</p>' + t('help.html') + '</div>' +
       '<div class="actions"><button class="btn primary" id="hOk">' + t('help.go') + '</button></div>';
     openDialog('❓ ' + t('help.title'), html, { menu: !G.s });
     $('hOk').addEventListener('click', () => (G.s ? closeDialog() : showMainMenu()));

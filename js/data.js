@@ -2,7 +2,8 @@
 /* Heliotown – Grunddaten, Konstanten und Hilfsfunktionen */
 window.SC = window.SC || {};
 (function (SC) {
-  SC.VERSION = 1;
+  SC.VERSION = 2;
+  SC.RELEASE = '1.3.0';
 
   // Gelände
   SC.TER = { GRASS: 0, WATER: 1, TREES: 2 };
@@ -36,12 +37,13 @@ window.SC = window.SC || {};
     { key: 'tvtower', size: 2, cost: 15000, upkeep: 40, radius: 28, minPop: 8000, icon: '🗼', group: 'landmarks', landmark: true, unique: true }
   ];
   SC.BKEY = {};
-  SC.BTYPES.forEach((b, i) => {
+  SC.registerBuilding = function (b, i) {
     if (!b) return;
     b.id = i; SC.BKEY[b.key] = b;
     Object.defineProperty(b, 'name', { get: () => SC.t('b.' + b.key) });
     Object.defineProperty(b, 'desc', { get: () => SC.t('b.' + b.key + '.desc') });
-  });
+  };
+  SC.BTYPES.forEach(SC.registerBuilding);
 
   // Werkzeuge
   SC.TOOLS = [
@@ -53,19 +55,21 @@ window.SC = window.SC || {};
     { id: 'zoneC', icon: '🏬', key: 'g', group: 'zones', drag: 'rect', zone: 2, cost: SC.COST.zone },
     { id: 'zoneI', icon: '⚙️', key: 'i', group: 'zones', drag: 'rect', zone: 3, cost: SC.COST.zone }
   ];
-  SC.BTYPES.forEach(b => {
+  SC.addTool = function (b) {
     if (!b) return;
     SC.TOOLS.push({ id: 'b_' + b.key, icon: b.icon, group: b.group, building: b.id,
       drag: b.size === 1 ? 'rect' : null, cost: b.cost });
-  });
+  };
+  SC.BTYPES.forEach(SC.addTool);
   SC.TOOL = {};
-  SC.TOOLS.forEach(tool => {
+  SC.registerTool = function (tool) {
     SC.TOOL[tool.id] = tool;
     const base = tool.building ? 'b.' + SC.BTYPES[tool.building].key : 'tool.' + tool.id;
     Object.defineProperty(tool, 'name', { get: () => SC.t(base) });
     Object.defineProperty(tool, 'desc', { get: () => SC.t(base + '.desc') });
     Object.defineProperty(tool, 'groupName', { get: () => SC.t('grp.' + tool.group) });
-  });
+  };
+  SC.TOOLS.forEach(SC.registerTool);
 
   // Einwohnerschwellen der Stadtgrößen; Namen in i18n.js ('class', 'classA')
   SC.CITY_CLASSES = [0, 500, 2000, 10000, 40000, 100000];

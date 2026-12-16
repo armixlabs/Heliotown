@@ -145,6 +145,11 @@
     switch (k) {
       case K.ROAD: case K.ROADWIRE:
         drawRoad(s, x, y, px, py, ts, detail);
+        if(s.street[i]){
+          const across=roadAt(s,x+1,y)||roadAt(s,x-1,y);
+          ctx.fillStyle=['','#3e8b3e','#d7dde0','#48bb99'][s.street[i]];
+          for(const d of [.14,.81]) ctx.fillRect(px+(across?0:d*ts),py+(across?d*ts:0),ts*(across?1:.07),ts*(across?.07:1));
+        }
         break;
       case K.ZONE: {
         const z = s.zone[i], l = s.lvl[i];
@@ -293,6 +298,14 @@
 
   function drawService(s, b, px, py, ts, t, detail) {
     const bt = SC.BTYPES[b.t], S = bt.size * ts, u = ts / 16, o = b.y * s.W + b.x, v = s.vari[o];
+    if(bt.service){
+      const park=bt.service==='park', color=park?'#80be68':bt.service==='school'?'#c98949':bt.service==='hospital'?'#e68472':'#708ca3';
+      box(px+S*.05,py+S*.07,S*.9,S*.86,S*.09,color,'#505d70');
+      if(park || bt.key==='zoo')for(let j=0;j<7;j++) circle(px+S*(.5+.35*Math.cos(j)),py+S*(.5+.35*Math.sin(j)),S*.08,'#438855');
+      if(bt.key==='lake'||bt.key==='pool')circle(px+S*.5,py+S*.46,S*.33,'#52b9ed');
+      label(bt.icon,px+S*.5,py+S*.43,Math.max(7,S*.47),'#fff');
+      return;
+    }
     switch (bt.key) {
       case 'coal': {
         ctx.fillStyle = '#2b2b2b';
@@ -534,7 +547,7 @@
       if (list) for (const b of list) {
         const bt = SC.BTYPES[b.t];
         drawService(s, b, b.x * ts - view.x, b.y * ts - view.y, ts, t, detail);
-        if (bt.key !== 'park' && !bt.power) {
+        if (!SC.freePower(bt)) {
           const o = b.y * W + b.x;
           if (!s.powered[o] && blink) bolt(b.x * ts - view.x + bt.size * ts / 2, b.y * ts - view.y - ts * 0.1, Math.max(10, ts * 0.6));
         }
@@ -559,6 +572,7 @@
         }
     }
 
+    if(!ui.overlay)for(const a of s.civic.active)label(SC.Civic.events[a.id].icon,(a.tile%W+.5)*ts-view.x,(Math.floor(a.tile/W)+.3)*ts-view.y,Math.max(13,ts*.7),'#fff');
     // Vorschau
     const pv = ui.preview;
     if (pv) {

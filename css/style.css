@@ -221,3 +221,82 @@ body.paused #toasts { top: calc(var(--top) + 48px); }
 #ticker.voice { border-color: #8fb3ea; }
 #ticker i, .log i { color: var(--muted); font-style: normal; }
 .log .voice { color: #b9cdf0; }
+
+/* Rathaus und Werkzeuge */
+#cityName {max-width:145px; overflow:hidden; text-overflow:ellipsis}
+#side {max-height:calc(100vh - var(--top) - 8px); overflow:auto}
+#infoPanel {max-height:calc(100vh - var(--top) - 62px);overflow:auto}
+.tool[hidden] {display:none}
+.tool .lbl {overflow-wrap:anywhere}
+#toolSearch {position:sticky;top:0;width:100%;border:1px solid #485467;background:#202938;color:var(--text);border-radius:8px;padding:6px;z-index:1;font-size:12px}
+#toolSearch::placeholder {color:#bac6d6}
+#cityActions,#modeBar,#cityNews {display:flex;position:fixed;z-index:14;background:var(--bg);border-radius:12px;gap:6px;padding:6px;border:1px solid var(--line);align-items:center}
+#cityActions {bottom:10px;right:10px}
+#cityActions button {border:none;background:#ffffff10;border-radius:8px;padding:5px 11px;font-size:17px}
+#cityActions button:hover {background:#ffffff30}
+#cityNews {left:170px;top:calc(var(--top) + 10px);font-size:13px;border-color:#ffc845;color:#ffe098;padding:8px 12px}
+#btnCouncil.urgent {border-color:#ffc845;color:#ffe098}
+#modeBar {top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 6px 22px #17243855}
+#modeBar select {color:inherit;background:#253246;border:1px solid var(--line);padding:5px;border-radius:6px}
+body[data-mode] :is(#pauseBadge,#cityNews,#cityActions,#guide,#ticker),
+body[data-mode="photo"] :is(#topbar,#toolbar,#side,#tooltip,#infoPanel),
+body[data-mode="plan"] #topbar > :not(#statMoney,#btnUndo,#btnRotL,#btnRotR,#btnView) {display:none}
+body[data-mode="plan"] #btnUndo {margin-left:auto}
+body[data-mode="plan"] #toasts {top:58px}
+.cityHead {font-size:15px;color:#ffcf61;margin:18px 0 8px}
+.ordinance, .proposal, .cityTabs, .movie {display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ordinance span,.movie div {flex:1}
+.ordinance input {accent-color:#ffc845;width:18px;height:18px}
+.ordinance small,.proposal small {display:block;color:#b9c9de;margin-top:3px}
+.proposal {background:#ffc8450a;border:1px solid #ffc84566;align-items:stretch;flex-direction:column;border-radius:12px;padding:14px;margin:12px 0}
+.proposal button {text-align:left;padding:9px}
+.cityTabs {padding-top:0;gap:4px;flex-wrap:wrap}
+.movie canvas {image-rendering:pixelated;width:min(42vw,245px);border-radius:9px}
+.movie input {width:100%;accent-color:var(--accent);display:block;margin:10px 0}
+.album {display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.album figure {margin:0}
+.album img {width:100%;border-radius:8px}
+.fiscal {grid-template-columns:minmax(85px,150px) minmax(70px,1fr) 42px;gap:7px}
+.fiscal input {accent-color:var(--accent);width:100%}
+#dialog {max-width:96vw}
+@media(max-width:1490px){
+  #topbar {gap:5px;padding:0 6px}
+  .brand small {display:none}
+  .stat,.tb {padding:5px 7px}
+  #speed button {padding:6px}
+}
+#topbar.compact .tb .t, #topbar.compact .brand small {display:none}
+@media(max-width:1180px){.tb .t {display:none}}
+@media(max-width:1150px){
+  .brand {display:none}
+  #topbar {font-size:12px;gap:3px}
+  .stat,.tb {padding:5px}
+}
+@media(max-width:900px){
+  #toolSearch {display:none}
+  #cityNews {left:72px}
+  #infoPanel {right:136px}
+  #cityActions button {padding:4px}
+}
+@media(max-width:760px){
+  :root {--top:84px}
+  #topbar {flex-wrap:wrap;justify-content:center;align-content:center}
+  #topbar .spacer {flex-basis:100%;height:0}
+  #rci {height:29px}
+  #modeBar {top:40px}
+  #infoPanel {right:6px;max-width:80vw}
+  #side {max-height:43vh}
+  #ticker {right:138px}
+  .statgrid {grid-template-columns:1fr}
+  #cursorTip {white-space:normal;max-width:70vw}
+}
+@media(max-width:480px){
+  :root {--top:100px}
+  #topbar {font-size:11px}
+  #topbar .tb {padding:4px}
+  #statDate {padding:3px}
+  #modeBar {font-size:12px;gap:3px}
+  #modeBar button {padding:4px 6px}
+  #cityNews {top:auto;bottom:55px;max-width:calc(100vw - 90px)}
+  #pauseBadge {max-width:calc(100vw - 210px);font-size:11px;left:44%}
+}

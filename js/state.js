@@ -9,6 +9,7 @@
     const s = {
       v: SC.VERSION, name: opts.name || 'Heliotown', W, H, N, seed: (opts.seed >>> 0),
       money: opts.money != null ? opts.money : 20000, tax: 7, day: 1, month: 0, year: 2025,
+      civic: SC.Civic.create(opts.money), street: new Uint8Array(N),
       disasters: opts.disasters !== false, autosave: true,
       terrain: new Uint8Array(N), kind: new Uint8Array(N), zone: new Uint8Array(N),
       lvl: new Uint8Array(N), vari: new Uint8Array(N), fire: new Uint8Array(N),
@@ -34,7 +35,7 @@
     s.traffic = new Uint8Array(N);
     s.cov = {
       police: new Float32Array(N), fire: new Float32Array(N), school: new Float32Array(N),
-      hospital: new Float32Array(N), park: new Float32Array(N), leisure: new Float32Array(N)
+      levee: new Float32Array(N), hospital: new Float32Array(N), park: new Float32Array(N), leisure: new Float32Array(N)
     };
     s.power = { capacity: 0, used: 0, demand: 0 };
     s.burning = [];
@@ -44,6 +45,7 @@
         for (let dx = 0; dx < bt.size; dx++) s.origin[(b.y + dy) * s.W + b.x + dx] = o;
     }
     for (let i = 0; i < N; i++) if (s.fire[i]) s.burning.push(i);
+    SC.Civic.update(s);
     s.changed = true;
   };
 
@@ -134,6 +136,7 @@
     if (x < 0 || y < 0 || x >= s.W || y >= s.H) return -1;
     const i = y * s.W + x, k = s.kind[i], ter = s.terrain[i];
     const rub = k === K.RUBBLE ? SC.COST.rubble : 0;
+    if (tool.upgrade != null) return !isRoad(k) || ter === T.WATER ? -1 : s.street[i] === tool.upgrade ? 0 : tool.cost;
     switch (tool.id) {
       case 'road':
         if (isRoad(k)) return 0;
@@ -191,7 +194,8 @@
     if (c > 0 && c > s.money) return -3;
     if (tool.building) { Act.placeBuilding(s, SC.BTYPES[tool.building], x, y); s.money -= c; s.changed = true; return c; }
     const i = y * s.W + x, k = s.kind[i];
-    switch (tool.id) {
+    if (tool.upgrade != null) s.street[i] = tool.upgrade;
+    else switch (tool.id) {
       case 'road':
         if (c === 0) return 0;
         if (k === K.WIRE) s.kind[i] = K.ROADWIRE;
@@ -221,7 +225,7 @@
 
   Act.bulldoze = function (s, i) {
     const k = s.kind[i];
-    s.fire[i] = 0;
+    s.fire[i] = 0; s.street[i] = 0;
     if (k === K.BUILDING) Act.removeBuilding(s, i, K.EMPTY);
     else if (k === K.ZONE) { if (s.lvl[i] > 0) s.lvl[i] = 0; else { s.kind[i] = K.EMPTY; s.zone[i] = 0; } }
     else if (k !== K.EMPTY) { s.kind[i] = K.EMPTY; s.zone[i] = 0; s.lvl[i] = 0; }
@@ -276,13 +280,13 @@
   const bcopy = b => ({ t: b.t, x: b.x, y: b.y });
   const bkey = b => b.t + ':' + b.x + ':' + b.y;
   Undo.begin = s => ({ terrain: s.terrain.slice(), kind: s.kind.slice(), zone: s.zone.slice(), lvl: s.lvl.slice(),
-    vari: s.vari.slice(), buildings: s.buildings.map(bcopy), money: s.money });
+    vari: s.vari.slice(), street: s.street.slice(), buildings: s.buildings.map(bcopy), money: s.money });
   Undo.commit = function (s, snap) {
     const idx = [];
     for (let i = 0; i < s.N; i++)
-      if (snap.kind[i] !== s.kind[i] || snap.zone[i] !== s.zone[i] || snap.terrain[i] !== s.terrain[i] || snap.lvl[i] !== s.lvl[i]) idx.push(i);
+      if (snap.street[i] !== s.street[i] || snap.kind[i] !== s.kind[i] || snap.zone[i] !== s.zone[i] || snap.terrain[i] !== s.terrain[i] || snap.lvl[i] !== s.lvl[i]) idx.push(i);
     if (!idx.length) return false;
-    Undo.stack.push({ s, idx, old: idx.map(i => [snap.terrain[i], snap.kind[i], snap.zone[i], snap.lvl[i], snap.vari[i]]),
+    Undo.stack.push({ s, idx, old: idx.map(i => [snap.terrain[i], snap.kind[i], snap.zone[i], snap.lvl[i], snap.vari[i], snap.street[i]]),
       refund: snap.money - s.money, bOld: snap.buildings, bNew: s.buildings.map(bcopy) });
     if (Undo.stack.length > Undo.MAX) Undo.stack.shift();
     return true;
@@ -295,7 +299,7 @@
     const e = Undo.stack.pop();
     e.idx.forEach((i, n) => {
       const o = e.old[n];
-      s.terrain[i] = o[0]; s.kind[i] = o[1]; s.zone[i] = o[2]; s.lvl[i] = o[3]; s.vari[i] = o[4]; s.fire[i] = 0;
+      s.terrain[i] = o[0]; s.kind[i] = o[1]; s.zone[i] = o[2]; s.lvl[i] = o[3]; s.vari[i] = o[4]; s.street[i] = o[5]; s.fire[i] = 0;
     });
     const oldSet = new Set(e.bOld.map(bkey)), newSet = new Set(e.bNew.map(bkey));
     s.buildings = s.buildings.filter(b => !(newSet.has(bkey(b)) && !oldSet.has(bkey(b))));
@@ -347,9 +351,9 @@
     return u8;
   }
 
-  const MAPS = ['terrain', 'kind', 'zone', 'lvl', 'vari', 'fire'];
+  const MAPS = ['terrain', 'kind', 'zone', 'lvl', 'vari', 'fire', 'street'];
   const FIELDS = ['v', 'name', 'W', 'H', 'seed', 'money', 'tax', 'day', 'month', 'year', 'disasters', 'autosave',
-    'buildings', 'history', 'log', 'flags', 'advisor', 'budget', 'demand', 'scanPos'];
+    'civic', 'buildings', 'history', 'log', 'flags', 'advisor', 'budget', 'demand', 'scanPos'];
 
   SC.serialize = function (s) {
     const o = { app: 'Heliotown' };
@@ -366,8 +370,10 @@
     const s = SC.createState({ W: o.W, H: o.H, name: o.name, seed: o.seed, money: o.money });
     for (const f of FIELDS) if (o[f] !== undefined) s[f] = o[f];
     s.v = SC.VERSION;
-    for (const m of MAPS) s[m] = rleDecode(fromB64(o.maps[m]), s.N);
+    s.civic = SC.Civic.restore(o.civic, s);
+    for (const m of MAPS) if (m !== 'street' || o.maps.street) s[m] = rleDecode(fromB64(o.maps[m]), s.N);
     s.buildings = (s.buildings || []).filter(b => SC.BTYPES[b.t]);
+    for (let i=0;i<s.N;i++) if (s.kind[i]===K.BUILDING && !SC.BTYPES[s.lvl[i]]) throw Error(SC.t('err.invalid'));
     SC.allocDerived(s);
     return s;
   };

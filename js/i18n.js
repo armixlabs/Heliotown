@@ -212,7 +212,7 @@
 
     // Wahrzeichen
     'grp.landmarks': 'Wahrzeichen',
-    'b.cityhall': 'Rathaus', 'b.cityhall.desc': 'Das Herz der Stadtverwaltung. Hebt den Bodenwert im Umkreis. Nur einmal pro Stadt, ab 1.000 Einwohnern.',
+    'b.cityhall': 'Rathaus', 'b.cityhall.desc': 'Schaltet mit Strom Verordnungen frei und hebt den Bodenwert im Umkreis. Nur einmal pro Stadt, ab 1.000 Einwohnern.',
     'b.lighthouse': 'Leuchtturm', 'b.lighthouse.desc': 'Wahrzeichen an der Küste, nachts mit kreisendem Licht. Muss direkt am Wasser stehen. Nur einmal pro Stadt, ab 2.500 Einwohnern.',
     'b.tvtower': 'Fernsehturm', 'b.tvtower.desc': 'Weithin sichtbares Wahrzeichen mit großem Bodenwert-Bonus. Nur einmal pro Stadt, ab 8.000 Einwohnern.',
     'pv.unique': 'gibt es schon – nur einmal pro Stadt', 'pv.coast': 'muss direkt am Wasser stehen',
@@ -447,7 +447,7 @@
     'toast.dayNightOn': 'Day-night cycle switched on.', 'toast.dayNightOff': 'Day-night cycle switched off.',
 
     'grp.landmarks': 'Landmarks',
-    'b.cityhall': 'City hall', 'b.cityhall.desc': 'The heart of city administration. Raises land value nearby. Only one per city, from 1,000 residents.',
+    'b.cityhall': 'City hall', 'b.cityhall.desc': 'Unlocks ordinances when powered and raises land value nearby. Only one per city, from 1,000 residents.',
     'b.lighthouse': 'Lighthouse', 'b.lighthouse.desc': 'Coastal landmark with a rotating light at night. Must stand right next to water. Only one per city, from 2,500 residents.',
     'b.tvtower': 'TV tower', 'b.tvtower.desc': 'Landmark visible from afar with a large land value bonus. Only one per city, from 8,000 residents.',
     'pv.unique': 'already built – only one per city', 'pv.coast': 'must stand right next to water',

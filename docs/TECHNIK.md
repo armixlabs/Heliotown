@@ -1,13 +1,13 @@
-# Heliotown – Technische Dokumentation
+# Heliotown 1.3.0 – Technische Dokumentation
 
-Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weiterentwickeln wollen. Für Spielanleitung und Bedienung siehe [README](../README.md).
+Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weiterentwickeln wollen. Die [Spielanleitung](SPIELANLEITUNG.md) beschreibt die Bedienung und enthält alle Baukosten. Die [Versionsgeschichte](../CHANGELOG.md) fasst die Änderungen zusammen.
 
 ## Grundprinzipien
 
 - **Keine Abhängigkeiten, kein Build.** Reines JavaScript, HTML und CSS.
 - **Läuft von `file://`.** Deshalb klassische `<script>`-Tags statt ES-Module (Browser blockieren Module bei `file://`) und kein `fetch` lokaler Dateien.
-- **Ein globaler Namensraum `SC`.** Jede Datei ist eine selbstausführende Funktion, die ihre Teile an `window.SC` hängt. Die Ladereihenfolge in `index.html` ist wichtig: `data.js` → `i18n.js` → `state.js` → `sim.js` → `render.js` → `render3d.js` → `audio.js` → `ui.js`.
-- **Keine Texte im Code.** Alles, was Spieler lesen, steht in `i18n.js` und wird über `SC.t('schluessel')` geholt.
+- **Ein globaler Namensraum `SC`.** Jede Datei ist eine selbstausführende Funktion, die ihre Teile an `window.SC` hängt. Die Ladereihenfolge in `index.html` ist wichtig: `data.js` → `i18n.js` → `city.js` → `state.js` → `council.js` → `sim.js` → `render.js` → `render3d.js` → `audio.js` → `panels.js` → `ui.js`.
+- **Übersetzungen.** Die Erweiterungen registrieren ihre Sprachpaare mit `SC.pair` in den Wörterbüchern aus `i18n.js`.
 - **Alles prozedural gezeichnet.** Gebäude, Bäume, Autos und Rauch entstehen zur Laufzeit auf einem `<canvas>`.
 
 ## Module
@@ -16,6 +16,9 @@ Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weitere
 |---|---|
 | `data.js` | Konstanten (`SC.TER`, `SC.KIND`, `SC.COST`, `SC.CAPACITY`), Gebäudetypen `SC.BTYPES`, Werkzeuge `SC.TOOLS`, Zufallsgenerator, Formatierung, Ereignisbus (`SC.on`, `SC.emit`, `SC.notify`) |
 | `i18n.js` | Übersetzungen Deutsch/Englisch (`SC.LANGS`), Übersetzungsfunktion `SC.t`, Sprachwahl (`SC.setLang`, `SC.detectLang`), Zahlenformat (`SC.locale`) |
+| `city.js` | Neue Gebäude, Straßenwerkzeuge, Beispielstadt |
+| `council.js` | `SC.Civic` für Politik, Ereignisse, Entscheidungen, Spielstandmigration und Jahreskarten |
+| `panels.js` | Stadtrat, Chronik, Fotomodus und Planung auf einer Kopie des Spielstands |
 | `state.js` | Spielstand anlegen (`SC.createState`, `SC.newGame`), Kartengenerator, Bauaktionen (`SC.Act`), Serialisierung, `localStorage`-Verwaltung (`SC.Storage`) |
 | `sim.js` | Simulation (`SC.Sim`): Stromnetz, Straßenanbindung, Umweltkarten, Statistik, Nachfrage, Zonenwachstum, Brände, Haushalt, Berater |
 | `render.js` | 2D-Draufsicht (`SC.Render`) und Minikarte |
@@ -36,11 +39,12 @@ Die Karte ist ein Raster aus `W × H` Feldern. Jede Eigenschaft liegt in einem e
 | `zone` | `Uint8` | 1 Wohnen, 2 Gewerbe, 3 Industrie (bei `kind = 4`) |
 | `lvl` | `Uint8` | Ausbaustufe 0–3 bei Zonen; **Gebäudetyp-ID** bei `kind = 5` |
 | `vari` | `Uint8` | Zufallswert für optische Varianten |
+| `street` | `Uint8` | 0 normal, 1 Allee, 2 vierspurig, 3 Radweg |
 | `fire` | `Uint8` | 0 = kein Brand, sonst Brenndauer in Tagen |
 
 Dazu kommt die Liste `buildings` mit Einträgen `{ t, x, y }` (Typ-ID und linke obere Ecke) für mehrfeldrige Gebäude wie Kraftwerke.
 
-**Abgeleitete Karten** (werden nach dem Laden neu berechnet, `SC.allocDerived`): `origin` (Ursprungsfeld eines Gebäudes), `powered`, `roadDist`, `pollution`, `crime`, `landValue`, `traffic` sowie die Versorgungsabdeckung `cov.police | fire | school | hospital | park | leisure` (je 0–1).
+**Abgeleitete Karten** (werden nach dem Laden neu berechnet, `SC.allocDerived`): `origin` (Ursprungsfeld eines Gebäudes), `powered`, `roadDist`, `pollution`, `crime`, `landValue`, `traffic` sowie die Versorgungsabdeckung `cov.police | fire | school | hospital | park | leisure | levee` (je 0–1).
 
 ## Simulation
 
@@ -50,7 +54,7 @@ Dazu kommt die Liste `buildings` mit Einträgen `{ t, x, y }` (Typ-ID und linke 
 
 **Pro Monat** (`Sim.monthly`) werden alle Karten neu berechnet, der Haushalt verbucht, eventuell ein Brand ausgelöst, Verlauf, Meilensteine und Berater-Hinweise aktualisiert.
 
-**Stromnetz.** Breitensuche von jedem Kraftwerk über leitende Felder (Straßen, Leitungen, Zonen, Gebäude – nicht über leere Felder oder Trümmer). Jedes Zonenfeld und jedes Dienstgebäudefeld verbraucht eine Einheit. Die Kapazität des Netzes wird in Suchreihenfolge verteilt, also zuerst an Felder nahe dem Kraftwerk.
+**Stromnetz.** `Sim.computePower` fasst zuerst die aktiven Effekte in `s.fx` zusammen. Pro verbundenem Netz verteilt eine Breitensuche die verfügbare Leistung. Jedes Zonenfeld und jedes Gebäudefeld mit Strombedarf verbraucht eine Einheit. Solardächer versorgen das eigene Feld. Für stromabhängige Einrichtungen prüft `SC.Civic.working` das Ursprungsfeld. Die Wirkung von Diensten hängt zusätzlich vom jeweiligen Budget ab.
 
 **Straßenanbindung.** Breitensuche mit 8 Nachbarn von allen Straßenfeldern aus. Zonen brauchen eine Straße in höchstens 3 Feldern Abstand.
 
@@ -60,7 +64,7 @@ Dazu kommt die Liste `buildings` mit Einträgen `{ t, x, y }` (Typ-ID und linke 
 - *Kriminalität:* Bebauungsdichte, niedriger Bodenwert; Polizeiabdeckung senkt sie stark.
 - *Bodenwert:* Nähe zu Wasser und Wald, Parks, Stadion, Schulen, Krankenhäuser, Polizei; Verschmutzung und Kriminalität senken ihn.
 
-**Nachfrage** (Werte −1 bis +1). Mit Einwohnern `P`, Gewerbe-Jobs `C`, Industrie-Jobs `I`, `J = C + I` und Erwerbsbevölkerung `0,55·P`:
+**Nachfrage** (Werte −1 bis +1). Mit Einwohnern `P`, Gewerbe-Jobs `C`, Industrie-Jobs `I`, `J = C + I + zusätzliche Arbeitsplätze` und Erwerbsbevölkerung `0,55·P`:
 
 ```
 Wohnen     = (J − 0,55·P + 100) / max(100, 0,275·P + 0,2·J)
@@ -68,7 +72,7 @@ Industrie  = (0,30·P − I + 40)  / max(60, 0,15·P)
 Gewerbe    = (0,22·P + 0,1·I − C + 20) / max(40, 0,1·P)
 ```
 
-Von allen drei Werten wird `(Steuersatz − 7) · 0,07` abgezogen; ein Stadion erhöht Gewerbe und Wohnen leicht.
+Jede Zone hat ihren eigenen Steuersatz. Pro Prozentpunkt über 7 sinkt die Nachfrage um 0,07. Die Zufriedenheit verändert die Wohnnachfrage um 0,003 pro Punkt Abweichung vom Grundwert 60. Besucher erhöhen die Gewerbenachfrage um bis zu 0,2. Stadion, Verordnungen und Ereignisse liefern weitere Effekte.
 
 **Wachstum einer Zone** (`evalZone`). Ohne Straße oder Strom schrumpft sie. Sonst ergibt sich eine Bewertung aus Nachfrage, Bodenwert, Verschmutzung, Kriminalität und (bei Wohnen) Schulen und Krankenhäusern. Ist sie positiv, steigt die Ausbaustufe mit einer Wahrscheinlichkeit; stark negativ sinkt sie. Die höchste Stufe hängt von der Einwohnerzahl ab (unter 250 → Stufe 1, unter 2.000 → Stufe 2, sonst 3) und bei Wohnen und Gewerbe zusätzlich vom Bodenwert.
 
@@ -82,12 +86,18 @@ Einwohner bzw. Arbeitsplätze je Stufe (`SC.CAPACITY`):
 
 **Brände.** Monatlich kann ein bebautes Zonenfeld Feuer fangen (seltener mit Feuerwehrabdeckung, häufiger bei Industrie). Feuer breitet sich mit 6 % pro Tag auf brennbare Nachbarn aus, wird bei Feuerwehrabdeckung nach einigen Tagen gelöscht und brennt sonst nach 22 Tagen nieder. Kraftwerke und Feuerwachen brennen nicht. In den Einstellungen abschaltbar.
 
-**Haushalt** (pro Monat):
+**Haushalt.** `Sim.estimateBudget` berechnet den Saldo für Vorschau und Monatswechsel aus getrennten Steuern, Tourismus, Ereignissen, Gebäude- und Infrastrukturkosten, Verordnungen und Kreditzinsen. Schulden kosten monatlich 0,5 %. Der Schwierigkeitsgrad multipliziert Unterhaltskosten mit 0,85, 1 oder 1,15.
 
-```
-Einnahmen = Steuersatz · (Einwohner + 1,2 · Arbeitsplätze) · 0,018
-Ausgaben  = Unterhalt aller Gebäude + 0,08 je Straße + 0,6 je Brücke + 0,03 je Leitung
-```
+**Stadtrat.** `SC.Civic.month` aktualisiert Fristen und Anträge. Krisen haben Vorrang. Die Folgen wirken zeitlich begrenzt über `s.fx`. Ein Beispiel ist Hochwasser. Die Simulation prüft am Monatswechsel, ob die Schutzdämme alle bebauten Ufer abdecken. Die Chronik speichert kompakte Jahreskarten und bis zu sechs Fotovorschauen.
+
+### Monatswechsel und Entscheidungen
+
+1. `Sim.monthly` prüft den Hochwasserschutz und verbucht den Saldo für den abgelaufenen Monat. Die Vorschau im Haushalt verwendet dieselbe Berechnung wie die Abrechnung.
+2. Nach der Prüfung auf Brände speichert die Simulation bis zu 600 Monatswerte mit Einwohnern, Kassenstand, Jobs, Zufriedenheit und Saldo. Sie aktualisiert die Meilensteine und Beraterhinweise.
+3. Der Kalender wechselt zum neuen Monat. `SC.Civic.month` verkürzt Laufzeiten, reaktiviert aufgeschobene Anträge und löst neue Ereignisse aus. Im Januar entsteht eine Jahreskarte. Anschließend berechnet `Sim.recomputeAll` den neuen Zustand und die Oberfläche kann die Stadt automatisch speichern.
+4. Eine Entscheidung in `SC.Civic.choose` verrechnet die einmaligen Kosten sofort. Laufende Beschlüsse stehen in `civic.actions`, Ereignisse in `civic.active` und Verordnungen in `civic.laws`. `SC.Civic.update` fasst ihre Auswirkungen bei jeder Neuberechnung zusammen.
+
+Bei bewohnten Städten bildet `Sim.countStats` die Zufriedenheit aus dem Grundwert 60 und den Beiträgen in `stats.factors`. Der Wert liegt zwischen 0 und 100. Die Anzeige im Stadtrat und die Nachfrageberechnung greifen auf denselben Wert zu. Bei unbewohnten Städten entfällt der Einfluss auf die Nachfrage.
 
 ## Darstellung
 
@@ -110,7 +120,7 @@ Grundformen sind Quader (`box`, `roofBox` mit Attika), Satteldachhäuser (`gable
 
 **Farben und Nacht.** Alle Flächen holen ihre Farbe über `col(farbe, helligkeit)`. Die Funktion dunkelt je nach Nachtstufe `NL` (0–8) ab und tönt bläulich; Ergebnisse liegen in einem Cache je Stufe. Lichter (erleuchtete Fenster, Laternen) werden mit `quadRaw` ungetönt gezeichnet. Lichtscheine sammelt `glow()` und `drawGlows()` zeichnet sie am Ende additiv. Die Tageszeit kommt aus `ui.night` (0 = Tag, 1 = Nacht); `ui.js` berechnet sie aus der Spielzeit (ein Tag = 5 Minuten Echtzeit). Bei aktivem Overlay ist immer Tag.
 
-**Bauanimation.** Der Renderer vergleicht pro Bild `lvl` und `kind` mit dem letzten Stand. Neue oder gewachsene Gebäude bekommen einen Zeitstempel und werden 650 ms lang über den Höhenfaktor `ZK` von klein auf volle Höhe gezeichnet.
+**Bauanimation.** Der Renderer vergleicht pro Bild `lvl` und `kind` mit dem letzten Stand. Neue oder gewachsene Gebäude bekommen einen Zeitstempel und werden je nach Größe und Stufe 650 oder 2.100 ms lang über den Höhenfaktor `ZK` von klein auf volle Höhe gezeichnet.
 
 **Vorschau.** Für Gebäude-Werkzeuge zeichnet der Renderer das echte Gebäude halbtransparent an der Mausposition (`preview.ghost`).
 
@@ -118,11 +128,11 @@ Grundformen sind Quader (`box`, `roofBox` mit Attika), Satteldachhäuser (`gable
 
 **Jahreszeiten.** `SC.seasonOf(monat)` liefert 0 Winter (Dez–Feb), 1 Frühling, 2 Sommer, 3 Herbst. Der Renderer wählt danach die Grünpalette (`grassOf`), färbt Laubbäume (Herbstlaub, Blüten, kahl mit Schnee) und deckt im Winter alle Dächer über 0,2 Höhe mit Schnee ein (`roofCol`). Autos und Container bleiben dadurch farbig.
 
-**Wetter.** `ui.js` berechnet aus der Spielzeit `G.rain` bzw. `G.snow` (0..1): alle 4 Minuten mit 35 % Wahrscheinlichkeit ein Schauer von gut einer Minute, im Winter als Schnee. Der Renderer dunkelt ab, zeichnet Regenschlieren in zwei Ebenen oder Schneeflocken, färbt Straßen nass und Himmel grau. Abschaltbar über `G.weatherOn` (Einstellung „Wetter“).
+**Wetter.** Der normale Wechsel zwischen trockenen Phasen, Regen und Schnee wird von Ereignissen wie Gewitter und Schneesturm beeinflusst. Die Einstellung `G.weatherOn` steuert die Darstellung. Die Simulation der Krisen wird separat über die Katastrophen-Einstellung gesteuert.
 
 **Bewegte Objekte.** `agents(s, g)` hält je Spielstand Autos, Boote, Feuerwehrfahrzeuge und Wolken. Autos fahren von Kachel zu Kachel: An jedem Feld wählen sie die nächste Richtung unter den Straßennachbarn (geradeaus dreifach gewichtet, Wenden nur in Sackgassen) und fahren rechts. Ihre Zahl richtet sich nach dem Verkehr (`s.traffic`) und ist auf 450 bzw. 0,6 je Straßenfeld begrenzt. Boote fahren nur auf Wasser mit mindestens zwei Feldern Uferabstand. Bei einem Brand mit Feuerwehr in Reichweite sucht `truckPath` per Breitensuche den Weg über Straßen von der nächsten Wache; das Fahrzeug fährt mit 3,2 Feldern pro Sekunde und bleibt nach dem Löschen noch kurz stehen. Alle Fahrzeuge werden je Kachel einsortiert und in der Objekt-Schleife gezeichnet, damit Gebäude sie richtig verdecken.
 
-**Wahrzeichen.** Rathaus, Leuchtturm und Fernsehturm haben in `SC.BTYPES` die Flags `landmark` und `unique`, der Leuchtturm zusätzlich `coastal`. `Act.checkBuilding` liefert −4, wenn es das Gebäude schon gibt, und −5, wenn ein Küstengebäude kein Wasser berührt. Ihre Wirkung landet wie beim Stadion in `cov.leisure` (Bodenwert). Sie brennen nicht.
+**Wahrzeichen.** Rathaus, Leuchtturm, Fernsehturm, Schloss und Bürgermeistervilla haben in `SC.BTYPES` die Flags `landmark` und `unique`, der Leuchtturm zusätzlich `coastal`. `Act.checkBuilding` liefert −4, wenn es das Gebäude schon gibt, und −5, wenn ein Küstengebäude kein Wasser berührt. Ihre Wirkung landet wie beim Stadion in `cov.leisure` (Bodenwert). Sie brennen nicht.
 
 **Minikarte.** Ein Pixel pro Feld, per `ImageData` erzeugt und skaliert gezeichnet; der sichtbare Bereich wird als Vieleck eingezeichnet, damit er auch in der gedrehten 3D-Ansicht stimmt.
 
@@ -138,9 +148,15 @@ Grundformen sind Quader (`box`, `roofBox` mit Attika), Satteldachhäuser (`gable
 
 `SC.Undo` (`state.js`) merkt sich je Bauaktion nur die tatsächlich geänderten Felder, die Änderungen an der Gebäudeliste und den bezahlten Betrag: `Undo.begin(s)` vor der Aktion, `Undo.commit(s, snap)` danach. `Undo.undo(s)` stellt genau diese Felder wieder her und erstattet das Geld; Wachstum, das seither woanders passiert ist, bleibt erhalten. Der Stapel fasst 15 Aktionen und wird beim Laden oder Starten eines Spiels geleert.
 
+### Planungsmodus und Fotos
+
+Beim Öffnen des Planungsmodus erzeugt `panels.js` über die Speicherfunktionen eine unabhängige Kopie des Spielstands mit eigenem Undo-Stapel. Die Simulation pausiert. Das automatische Speichern greift über `panels.original()` auf die bestätigte Stadt zu. Beim Bestätigen übernimmt das Spiel Karten, Gebäude und Kassenstand, berechnet abgeleitete Felder neu und bündelt den Plan zu einer Undo-Aktion. Beim Verwerfen bleibt die ursprüngliche Stadt erhalten.
+
+Der Fotomodus verwendet die isometrische Ansicht mit festem Sonnenstand. Das PNG entsteht aus dem Haupt-Canvas. Die Stadt speichert nur JPEG-Vorschauen mit 300 Pixeln Breite. Die Chronik kodiert zwei Kartenfelder pro Byte. Sie behält die erste Karte und bis zu 35 weitere Jahreskarten, 100 Chronikeinträge und sechs Fotos.
+
 ## Mehrsprachigkeit
 
-Alle sichtbaren Texte liegen in `js/i18n.js`, je Sprache ein Objekt (`de`, `en`) mit identischen Schlüsseln.
+Die Wörterbücher `de` und `en` aus `js/i18n.js` werden von `city.js`, `council.js` und `panels.js` ergänzt.
 
 - **`SC.t(key, params)`** liefert den Text in der aktuellen Sprache (`SC.lang`). Fehlt er dort, wird Deutsch verwendet, sonst der Schlüssel selbst.
 - **Platzhalter** wie `{city}` werden durch `params` ersetzt. Zahlen werden dabei im Format der Sprache ausgegeben (`2.000` bzw. `2,000`). Ein Wert mit vorangestelltem `@` wird selbst übersetzt, z. B. `{ b: '@b.stadium' }`.
@@ -152,25 +168,28 @@ Alle sichtbaren Texte liegen in `js/i18n.js`, je Sprache ein Objekt (`de`, `en`)
 
 **Meldungen** speichert `SC.notify(s, key, params, type)` als `{ k, p, m, y, type }`: Schlüssel, Parameter, Monat und Jahr. So erscheinen auch ältere Meldungen nach einem Sprachwechsel übersetzt. `SC.msgText(e)` und `SC.msgDate(e)` erzeugen den Text. Spielstände aus der Zeit vor der Mehrsprachigkeit enthalten fertigen Text (`{ d, msg, type }`); er wird unverändert angezeigt.
 
-**Neue Sprache hinzufügen:** In `i18n.js` ein weiteres Objekt mit allen Schlüsseln anlegen (am einfachsten `en` kopieren und übersetzen), in `SC.LANGS`, `SC.LANG_LIST` und `SC.LOCALES` eintragen und den Eintrag `lang.name` setzen. Die Sprachauswahl im Menü erscheint dann automatisch. Optional `SC.detectLang` erweitern und das Währungsformat in `SC.fmtMoney` (`data.js`) anpassen.
+**Neue Sprache hinzufügen:** In `i18n.js` ein weiteres Objekt mit allen Schlüsseln anlegen (am einfachsten `en` kopieren und übersetzen), in `SC.LANGS`, `SC.LANG_LIST` und `SC.LOCALES` eintragen und den Eintrag `lang.name` setzen. Die Sprachauswahl im Menü erscheint dann automatisch. Auch die Sprachpaare der drei Erweiterungsmodule ergänzen. Optional `SC.detectLang` erweitern und das Währungsformat in `SC.fmtMoney` (`data.js`) anpassen.
 
 ## Speicherformat
+
+Die Spielversion steht in `SC.RELEASE` und erscheint im Hauptmenü. Die separate Zahl `SC.VERSION` kennzeichnet das Speicherformat. Für Spielversion 1.3.0 ist das Format 2.
 
 `SC.serialize` erzeugt ein JSON-Objekt:
 
 ```json
 {
   "app": "Heliotown",
-  "v": 1,
+  "v": 2,
+  "civic": { "rates": [7, 7, 7], "laws": [], "debt": 0 },
   "name": "Sonnenberg", "W": 96, "H": 96, "seed": 657589908,
   "money": 20000, "tax": 7, "day": 1, "month": 0, "year": 2025,
   "buildings": [{ "t": 1, "x": 40, "y": 30 }],
   "history": [], "log": [], "flags": {}, "advisor": {},
-  "maps": { "terrain": "<Base64>", "kind": "...", "zone": "...", "lvl": "...", "vari": "...", "fire": "..." }
+  "maps": { "terrain": "<Base64>", "kind": "...", "zone": "...", "lvl": "...", "vari": "...", "fire": "...", "street": "..." }
 }
 ```
 
-Jede Karte in `maps` ist **lauflängenkodiert** (Paare aus Anzahl 1–255 und Wert) und dann **Base64**-kodiert. Eine mittlere Stadt braucht so rund 15–20 KB.
+Jede Karte in `maps` ist **lauflängenkodiert** (Paare aus Anzahl 1–255 und Wert) und dann **Base64**-kodiert. Das Beispiel ist gekürzt. In `civic` stehen auch Budgets, laufende Beschlüsse, Anträge, Ereignisse, Chronik und Fotoalbum. Spielstände der Version 1 übernehmen `tax` für alle drei Steuersätze und starten mit normalen Straßen. Das Präfix für den Browserspeicher bleibt gleich.
 
 **Speicherorte im `localStorage`** (Präfix `heliotown.v1.`):
 
@@ -186,7 +205,7 @@ Exportierte Dateien (`*.heliotown.json`) enthalten genau dasselbe JSON. Beim Lad
 
 ## Erweitern
 
-**Neues Gebäude:** Eintrag am **Ende** von `SC.BTYPES` (`data.js`) – die Position ist die Typ-ID im Spielstand – mit `key`, `size`, `cost`, `upkeep` und je nach Art `power`, `pollution`, `radius` oder `minPop`. Name und Beschreibung als `b.<key>` und `b.<key>.desc` in **beiden** Sprachen in `i18n.js` eintragen. Werkzeug und Kosten entstehen automatisch. Dann in `render.js` (`drawService`) und `render3d.js` (`drawService`) einen `case` für die Darstellung ergänzen. Eine Versorgungswirkung über `radius` landet in `s.cov[key]`. Für eine neue Wirkung `SC.allocDerived` und `Sim.computeMaps` erweitern.
+**Neues Gebäude.** Den Eintrag in `city.js` hinten anfügen, damit die Typ-IDs alter Spielstände erhalten bleiben. Texte in beiden Sprachen angeben und beide Renderer ergänzen. Neue Versorgungsarten benötigen passende Karten in `SC.allocDerived` und `Sim.computeMaps`.
 
 **Neue Kennzahl oder Ansicht:** Karte in `Sim.computeMaps` berechnen, in `overlayColor` beider Renderer einfärben in `OVERLAYS` und `legend()` (`ui.js`) eintragen und die Texte `ov.<key>` (und ggf. `lg.<key>`) in beiden Sprachen ergänzen.
 
@@ -194,6 +213,6 @@ Exportierte Dateien (`*.heliotown.json`) enthalten genau dasselbe JSON. Beim Lad
 
 ## Testen
 
-Es gibt keine automatisierten Tests. Die Simulation lässt sich ohne Browser in Node.js prüfen, indem man `data.js`, `i18n.js`, `state.js` und `sim.js` in einem `vm`-Kontext mit einem `window`-Objekt, einem `localStorage`-Ersatz sowie minimalen `navigator`- und `document`-Objekten lädt, eine Stadt über `SC.Act.apply` baut und `SC.Sim.tick` in einer Schleife aufruft.
+Mit `node --test tests/heliotown.test.js` laufen die Tests ohne zusätzliche Pakete. Sie prüfen unter anderem Bauaktionen, Finanzierung, Stadtrat, Ereignisse, Migration und mehrjährige Simulationen. Der Canvas-Test prüft Zeichenaufrufe und Koordinaten. Das Aussehen und die Bedienung müssen zusätzlich im Browser geprüft werden.
 
 Für Tests im Browser genügt ein beliebiger lokaler Webserver im Projektordner, zum Beispiel `python3 -m http.server`.
