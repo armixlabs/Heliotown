@@ -1,4 +1,4 @@
-# Heliotown 1.3.0 – Technische Dokumentation
+# Heliotown 1.4.0 – Technische Dokumentation
 
 Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weiterentwickeln wollen. Die [Spielanleitung](SPIELANLEITUNG.md) beschreibt die Bedienung und enthält alle Baukosten. Die [Versionsgeschichte](../CHANGELOG.md) fasst die Änderungen zusammen.
 
@@ -6,7 +6,7 @@ Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weitere
 
 - **Keine Abhängigkeiten, kein Build.** Reines JavaScript, HTML und CSS.
 - **Läuft von `file://`.** Deshalb klassische `<script>`-Tags statt ES-Module (Browser blockieren Module bei `file://`) und kein `fetch` lokaler Dateien.
-- **Ein globaler Namensraum `SC`.** Jede Datei ist eine selbstausführende Funktion, die ihre Teile an `window.SC` hängt. Die Ladereihenfolge in `index.html` ist wichtig: `data.js` → `i18n.js` → `city.js` → `state.js` → `council.js` → `sim.js` → `render.js` → `render3d.js` → `audio.js` → `panels.js` → `ui.js`.
+- **Ein globaler Namensraum `SC`.** Jede Datei ist eine selbstausführende Funktion, die ihre Teile an `window.SC` hängt. Die Ladereihenfolge in `index.html` ist wichtig: `data.js` → `i18n.js` → `city.js` → `state.js` → `transit.js` → `council.js` → `missions.js` → `sim.js` → `render.js` → `render3d.js` → `audio.js` → `panels.js` → `progress.js` → `ui.js`.
 - **Übersetzungen.** Die Erweiterungen registrieren ihre Sprachpaare mit `SC.pair` in den Wörterbüchern aus `i18n.js`.
 - **Alles prozedural gezeichnet.** Gebäude, Bäume, Autos und Rauch entstehen zur Laufzeit auf einem `<canvas>`.
 
@@ -18,6 +18,9 @@ Dieses Dokument beschreibt den Aufbau des Codes für alle, die Heliotown weitere
 | `i18n.js` | Übersetzungen Deutsch/Englisch (`SC.LANGS`), Übersetzungsfunktion `SC.t`, Sprachwahl (`SC.setLang`, `SC.detectLang`), Zahlenformat (`SC.locale`) |
 | `city.js` | Neue Gebäude, Straßenwerkzeuge, Beispielstadt |
 | `council.js` | `SC.Civic` für Politik, Ereignisse, Entscheidungen, Spielstandmigration und Jahreskarten |
+| `transit.js` | `SC.Transit`: Buslinien, Routen, Fahrgäste, Staumaß und Linienplan |
+| `missions.js` | `SC.Missions`: Messwerte, Szenarien, Stadtaufträge, Stadtprofil, Großprojekte und Erfolge, dazu weitere Anträge für den Stadtrat |
+| `progress.js` | Anzeige am linken Rand, Zieldialog, Szenarioauswahl und Linienplanung |
 | `panels.js` | Stadtrat, Chronik, Fotomodus und Planung auf einer Kopie des Spielstands |
 | `state.js` | Spielstand anlegen (`SC.createState`, `SC.newGame`), Kartengenerator, Bauaktionen (`SC.Act`), Serialisierung, `localStorage`-Verwaltung (`SC.Storage`) |
 | `sim.js` | Simulation (`SC.Sim`): Stromnetz, Straßenanbindung, Umweltkarten, Statistik, Nachfrage, Zonenwachstum, Brände, Haushalt, Berater |
@@ -88,6 +91,12 @@ Einwohner bzw. Arbeitsplätze je Stufe (`SC.CAPACITY`):
 
 **Haushalt.** `Sim.estimateBudget` berechnet den Saldo für Vorschau und Monatswechsel aus getrennten Steuern, Tourismus, Ereignissen, Gebäude- und Infrastrukturkosten, Verordnungen und Kreditzinsen. Schulden kosten monatlich 0,5 %. Der Schwierigkeitsgrad multipliziert Unterhaltskosten mit 0,85, 1 oder 1,15.
 
+**Nahverkehr.** `SC.Transit.update` läuft zu Beginn von `Sim.computeMaps` und leitet aus `civic.lines` alles Weitere ab (`s.transit`). `Bus.path` sucht den kürzesten Straßenweg. Benachbarte Haltestellen verbinden Linien zu einem Netz. Die Fahrgäste folgen aus erreichbaren Einwohnern und Jobs, begrenzt durch die Busse. Der Anteil der Pendler im Bus senkt den Verkehr in der Nähe der Haltestellen. `Bus.congestion` fasst die Straßenlast zu einem Wert von 0 bis 100 zusammen (`s.jam`, `stats.congestion`).
+
+**Ziele.** Alle Ziele haben die Form `{ k, n, le, key }`: Messwert aus `SC.Missions.metrics`, Zielwert, „höchstens“ statt „mindestens“ und bei `built` der Gebäudeschlüssel. `Missions.month` prüft nach der Monatsabrechnung zuerst das Szenario, dann Aufträge und Erfolge. `Missions.effects` liefert die Wirkung von Stadtprofil, fertigen Großprojekten und der Ausgangslage eines laufenden Szenarios an `SC.Civic.update`.
+
+**Verwaltung.** `estimateBudget` rechnet je Einwohner über 2.000 monatlich 0,05 € und über 10.000 weitere 0,08 €, multipliziert mit dem Schwierigkeitsgrad.
+
 **Stadtrat.** `SC.Civic.month` aktualisiert Fristen und Anträge. Krisen haben Vorrang. Die Folgen wirken zeitlich begrenzt über `s.fx`. Ein Beispiel ist Hochwasser. Die Simulation prüft am Monatswechsel, ob die Schutzdämme alle bebauten Ufer abdecken. Die Chronik speichert kompakte Jahreskarten und bis zu sechs Fotovorschauen.
 
 ### Monatswechsel und Entscheidungen
@@ -156,7 +165,7 @@ Der Fotomodus verwendet die isometrische Ansicht mit festem Sonnenstand. Das PNG
 
 ## Mehrsprachigkeit
 
-Die Wörterbücher `de` und `en` aus `js/i18n.js` werden von `city.js`, `council.js` und `panels.js` ergänzt.
+Die Wörterbücher `de` und `en` aus `js/i18n.js` werden von `city.js`, `transit.js`, `council.js`, `missions.js`, `panels.js` und `progress.js` ergänzt.
 
 - **`SC.t(key, params)`** liefert den Text in der aktuellen Sprache (`SC.lang`). Fehlt er dort, wird Deutsch verwendet, sonst der Schlüssel selbst.
 - **Platzhalter** wie `{city}` werden durch `params` ersetzt. Zahlen werden dabei im Format der Sprache ausgegeben (`2.000` bzw. `2,000`). Ein Wert mit vorangestelltem `@` wird selbst übersetzt, z. B. `{ b: '@b.stadium' }`.
@@ -168,11 +177,11 @@ Die Wörterbücher `de` und `en` aus `js/i18n.js` werden von `city.js`, `council
 
 **Meldungen** speichert `SC.notify(s, key, params, type)` als `{ k, p, m, y, type }`: Schlüssel, Parameter, Monat und Jahr. So erscheinen auch ältere Meldungen nach einem Sprachwechsel übersetzt. `SC.msgText(e)` und `SC.msgDate(e)` erzeugen den Text. Spielstände aus der Zeit vor der Mehrsprachigkeit enthalten fertigen Text (`{ d, msg, type }`); er wird unverändert angezeigt.
 
-**Neue Sprache hinzufügen:** In `i18n.js` ein weiteres Objekt mit allen Schlüsseln anlegen (am einfachsten `en` kopieren und übersetzen), in `SC.LANGS`, `SC.LANG_LIST` und `SC.LOCALES` eintragen und den Eintrag `lang.name` setzen. Die Sprachauswahl im Menü erscheint dann automatisch. Auch die Sprachpaare der drei Erweiterungsmodule ergänzen. Optional `SC.detectLang` erweitern und das Währungsformat in `SC.fmtMoney` (`data.js`) anpassen.
+**Neue Sprache hinzufügen:** In `i18n.js` ein weiteres Objekt mit allen Schlüsseln anlegen (am einfachsten `en` kopieren und übersetzen), in `SC.LANGS`, `SC.LANG_LIST` und `SC.LOCALES` eintragen und den Eintrag `lang.name` setzen. Die Sprachauswahl im Menü erscheint dann automatisch. Auch die Sprachpaare der Erweiterungsmodule ergänzen. Optional `SC.detectLang` erweitern und das Währungsformat in `SC.fmtMoney` (`data.js`) anpassen.
 
 ## Speicherformat
 
-Die Spielversion steht in `SC.RELEASE` und erscheint im Hauptmenü. Die separate Zahl `SC.VERSION` kennzeichnet das Speicherformat. Für Spielversion 1.3.0 ist das Format 2.
+Die Spielversion steht in `SC.RELEASE` und erscheint im Hauptmenü. Die separate Zahl `SC.VERSION` kennzeichnet das Speicherformat. Für Spielversion 1.4.0 ist das Format 2.
 
 `SC.serialize` erzeugt ein JSON-Objekt:
 
@@ -189,7 +198,7 @@ Die Spielversion steht in `SC.RELEASE` und erscheint im Hauptmenü. Die separate
 }
 ```
 
-Jede Karte in `maps` ist **lauflängenkodiert** (Paare aus Anzahl 1–255 und Wert) und dann **Base64**-kodiert. Das Beispiel ist gekürzt. In `civic` stehen auch Budgets, laufende Beschlüsse, Anträge, Ereignisse, Chronik und Fotoalbum. Spielstände der Version 1 übernehmen `tax` für alle drei Steuersätze und starten mit normalen Straßen. Das Präfix für den Browserspeicher bleibt gleich.
+Jede Karte in `maps` ist **lauflängenkodiert** (Paare aus Anzahl 1–255 und Wert) und dann **Base64**-kodiert. Das Beispiel ist gekürzt. In `civic` stehen auch Buslinien (`lines`), Szenario, Aufträge, Sterne, Stadtprofil, Großprojekte, vorgemerkte Folgeanträge (`queue`), Budgets, laufende Beschlüsse, Anträge, Ereignisse, Chronik und Fotoalbum. Spielstände der Version 1 übernehmen `tax` für alle drei Steuersätze und starten mit normalen Straßen. Das Präfix für den Browserspeicher bleibt gleich.
 
 **Speicherorte im `localStorage`** (Präfix `heliotown.v1.`):
 
@@ -198,6 +207,7 @@ Jede Karte in `maps` ist **lauflängenkodiert** (Paare aus Anzahl 1–255 und We
 | `heliotown.v1.index` | Liste der Spielstände (Name, Stadt, Einwohner, Datum, Größe) |
 | `heliotown.v1.slot.<id>` | Spielstand als JSON; `auto` ist der Autosave |
 | `heliotown.v1.pref.view` / `pref.rot` / `pref.lang` | gewählte Ansicht, Drehung und Sprache |
+| `heliotown.v1.pref.medals` / `pref.awards` | beste Medaille je Szenario und freigeschaltete Erfolge |
 
 Exportierte Dateien (`*.heliotown.json`) enthalten genau dasselbe JSON. Beim Laden prüft `SC.deserialize` das Feld `app` und lehnt Spielstände einer neueren Version (`v`) ab.
 
@@ -207,12 +217,16 @@ Exportierte Dateien (`*.heliotown.json`) enthalten genau dasselbe JSON. Beim Lad
 
 **Neues Gebäude.** Den Eintrag in `city.js` hinten anfügen, damit die Typ-IDs alter Spielstände erhalten bleiben. Texte in beiden Sprachen angeben und beide Renderer ergänzen. Neue Versorgungsarten benötigen passende Karten in `SC.allocDerived` und `Sim.computeMaps`.
 
+**Neues Szenario.** `scenario(...)` in `missions.js` mit Karte, Zielen, Fristen und optional `setup` und `fx` aufrufen. Die Ziele dürfen am Start nicht erfüllt sein, das prüft ein Test.
+
+**Neuer Antrag.** `SC.Civic.proposal(id, de, en, optionen, { when, chain })`. `when` ist die Voraussetzung. Ein sechster Wert `{ id, after }` an einer Option merkt einen Folgeantrag vor, der selbst `chain: true` trägt.
+
 **Neue Kennzahl oder Ansicht:** Karte in `Sim.computeMaps` berechnen, in `overlayColor` beider Renderer einfärben in `OVERLAYS` und `legend()` (`ui.js`) eintragen und die Texte `ov.<key>` (und ggf. `lg.<key>`) in beiden Sprachen ergänzen.
 
 **Spielstand-Format ändern:** `SC.VERSION` erhöhen und in `SC.deserialize` ältere Versionen umwandeln, damit vorhandene Spielstände ladbar bleiben.
 
 ## Testen
 
-Mit `node --test tests/heliotown.test.js` laufen die Tests ohne zusätzliche Pakete. Sie prüfen unter anderem Bauaktionen, Finanzierung, Stadtrat, Ereignisse, Migration und mehrjährige Simulationen. Der Canvas-Test prüft Zeichenaufrufe und Koordinaten. Das Aussehen und die Bedienung müssen zusätzlich im Browser geprüft werden.
+Mit `node --test tests/heliotown.test.js` laufen die Tests ohne zusätzliche Pakete. Sie prüfen unter anderem Buslinien, Szenarien, Aufträge, beschädigte Zieldaten, Landschaften, Bauaktionen, Finanzierung, Stadtrat, Ereignisse, Migration und mehrjährige Simulationen. Der Canvas-Test prüft Zeichenaufrufe und Koordinaten. Das Aussehen und die Bedienung müssen zusätzlich im Browser geprüft werden.
 
 Für Tests im Browser genügt ein beliebiger lokaler Webserver im Projektordner, zum Beispiel `python3 -m http.server`.

@@ -13,7 +13,7 @@
     night: 0, clock: 0, dayNight: true, tickerLoc: null, guideKey: '', guideShown: false
   };
 
-  let panels;
+  let panels, progress;
   function refresh(){
     Sim.recomputeAll(G.s); updateTopbar(); updatePreview(); mmTimer=1000;
   }
@@ -55,6 +55,9 @@
     buildOverlays();
     window.addEventListener('resize',()=>$('topbar').classList.remove('compact'));
     panels=SC.panels({G,open:openDialog,close:closeDialog,jump:jumpTo,refresh,row,chart,renderer:()=>R});
+    progress=SC.progress({G,open:openDialog,close:closeDialog,refresh,describe:SC.describeEffects,
+      start:s=>{G.startGame(s);G.setSpeed(0);},
+      confirmLeave:()=>{ if(G.s && !confirm(t('ng.confirm'))) return false; if(G.s) autosave(true); return true; }});
     bindTopbar();
     bindCanvas();
     bindKeys();
@@ -282,7 +285,8 @@
 
   G.setTool = function (id) {
     G.tool = SC.TOOL[id];hideToolTip();
-    G.drag = null;
+    G.drag = null; G.busDraft = null;
+    if (progress && G.s) progress.busBar();
     document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === id));
     $('view').style.cursor = id === 'query' ? 'grab' : 'crosshair';
     updatePreview();
@@ -400,6 +404,7 @@
     if (!s) return;
     const st = s.stats;
     panels.update();
+    progress.update();
     $('cityName').textContent = s.name;
     $('cityClass').textContent = SC.cityClass(st.pop);
     const season = SC.seasonOf(s.month);
@@ -462,6 +467,7 @@
       const tile = R.screenToTile(p.x, p.y);
       const tool = G.tool;
       if (tool.id === 'query') { G.pan = { x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false, query: tile }; return; }
+      if (tool.id === 'bus') { progress.busClick(tile); return; }
       if (tool.building && !tool.drag) { placeBuilding(tile, p); return; }
       G.drag = { sx: tile.x, sy: tile.y, ex: tile.x, ey: tile.y };
       updatePreview();
@@ -833,6 +839,7 @@
     else if (auto) html += '<button class="btn primary mbtn" data-a="continue">▶ ' + t('menu.continue') + '<span class="cont">' +
       esc(auto.city) + ' · ' + esc(auto.date) + ' · ' + t('menu.residents', { n: auto.pop }) + '</span></button>';
     html += '<button class="btn mbtn' + (!G.s && !auto ? ' primary' : '') + '" data-a="new">🏗️ ' + t('menu.new') + '</button>' +
+      '<button class="btn mbtn" data-a="scen">🏆 '+t('pg.scenarios')+'<span class="cont">'+t('pg.scenNote')+'</span></button>'+
       '<button class="btn mbtn" data-a="demo">🎡 '+t('city.demo')+'<span class="cont">'+t('city.demoNote')+'</span></button>'+
       '<button class="btn mbtn" data-a="load">📂 ' + t('menu.load') + '</button>' +
       '<button class="btn mbtn" data-a="import">📥 ' + t('menu.import') + '</button>' +
@@ -846,6 +853,7 @@
       if (a === 'resume') closeDialog();
       else if (a === 'continue') loadSlot('auto');
       else if (a === 'new') showNewGame();
+      else if (a === 'scen') progress.scenarioList(showMainMenu);
       else if(a==='demo'){
         if(G.s && !confirm(t('ng.confirm'))) return;
         if(G.s)autosave(true);
@@ -868,6 +876,7 @@
       '<div class="newgame"><div class="form">' +
       '<label>' + t('ng.name') + '</label><input type="text" id="ngName" maxlength="40" value="' + esc(names[(Math.random() * names.length) | 0]) + '">' +
       '<label>' + t('ng.size') + '</label><select id="ngSize"><option value="64">' + t('ng.small') + ' (64×64)</option><option value="96" selected>' + t('ng.medium') + ' (96×96)</option><option value="128">' + t('ng.large') + ' (128×128)</option></select>' +
+      '<label>' + t('ng.type') + '</label><select id="ngType">' + Object.keys(SC.MAP_TYPES).map(k => '<option value="' + k + '">' + t('map.' + k) + '</option>').join('') + '</select>' +
       '<label>' + t('ng.water') + '</label><select id="ngWater"><option value="0.3">' + t('ng.little') + '</option><option value="0.37" selected>' + t('ng.normal') + '</option><option value="0.44">' + t('ng.much') + '</option></select>' +
       '<label>' + t('ng.diff') + '</label><select id="ngDiff"><option value="50000">' + t('ng.easy') + ' (' + money(50000) + ')</option><option value="20000" selected>' + t('ng.normal') + ' (' + money(20000) + ')</option><option value="10000">' + t('ng.hard') + ' (' + money(10000) + ')</option></select>' +
       '<label>' + t('ng.disasters') + '</label><label><input type="checkbox" id="ngDis" checked> ' + t('ng.fires') + '</label>' +
@@ -876,17 +885,17 @@
       '<div class="actions"><button class="btn" id="ngBack">' + t('btn.back') + '</button><button class="btn primary" id="ngGo">' + t('ng.go') + '</button></div>';
     const d = openDialog('🏗️ ' + t('ng.title'), html, { menu: true });
     const opts = () => ({
-      name: $('ngName').value.trim() || t('app.defaultCity'), size: +$('ngSize').value, water: +$('ngWater').value,
+      name: $('ngName').value.trim() || t('app.defaultCity'), size: +$('ngSize').value, type: $('ngType').value, water: +$('ngWater').value,
       money: +$('ngDiff').value, disasters: $('ngDis').checked, seed: (+$('ngSeed').value) >>> 0
     });
     const prev = () => {
       const o = opts();
       const s = SC.createState({ W: o.size, H: o.size, seed: o.seed });
-      SC.generateTerrain(s, { water: o.water });
+      SC.generateTerrain(s, { water: o.water, type: o.type });
       SC.Render.drawMinimap(s, $('ngPrev'), null, null);
     };
     prev();
-    ['ngSize', 'ngWater', 'ngSeed'].forEach(id => $(id).addEventListener('change', prev));
+    ['ngSize', 'ngType', 'ngWater', 'ngSeed'].forEach(id => $(id).addEventListener('change', prev));
     $('ngRnd').addEventListener('click', () => { $('ngSeed').value = (Math.random() * 1e9) | 0; prev(); });
     $('ngBack').addEventListener('click', showMainMenu);
     $('ngGo').addEventListener('click', () => {
@@ -1089,6 +1098,9 @@
         r('🏥 ' + t('bd.services'), -b.services) +
         r(t('city.tourism'), b.tourism) +
         r(t('city.events'), b.events) +
+        r('🗂️ ' + t('pg.admin'), -b.admin) +
+        r('🚌 ' + t('bus.title'), b.transit) +
+        (b.projects ? r('🏗️ ' + t('pg.projects'), -b.projects) : '') +
         r(t('city.laws'), -b.policy) +
         r(t('city.interest'), -b.interest) +
         r(t('bd.net'), b.net, 'sum') +
@@ -1213,7 +1225,7 @@
 
   // ---------- Hilfe ----------
   function showHelp() {
-    const html = '<div class="help"><p>'+t('city.intro')+'</p>' + t('help.html') + '</div>' +
+    const html = '<div class="help"><p>'+t('city.intro')+'</p>' + t('pg.help') + t('help.html') + '</div>' +
       '<div class="actions"><button class="btn primary" id="hOk">' + t('help.go') + '</button></div>';
     openDialog('❓ ' + t('help.title'), html, { menu: !G.s });
     $('hOk').addEventListener('click', () => (G.s ? closeDialog() : showMainMenu()));

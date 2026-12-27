@@ -230,15 +230,17 @@ body.paused #toasts { top: calc(var(--top) + 48px); }
 .tool .lbl {overflow-wrap:anywhere}
 #toolSearch {position:sticky;top:0;width:100%;border:1px solid #485467;background:#202938;color:var(--text);border-radius:8px;padding:6px;z-index:1;font-size:12px}
 #toolSearch::placeholder {color:#bac6d6}
-#cityActions,#modeBar,#cityNews {display:flex;position:fixed;z-index:14;background:var(--bg);border-radius:12px;gap:6px;padding:6px;border:1px solid var(--line);align-items:center}
+#cityActions,#modeBar,#busBar,#cityNews {display:flex;position:fixed;z-index:14;background:var(--bg);border-radius:12px;gap:6px;padding:6px;border:1px solid var(--line);align-items:center}
 #cityActions {bottom:10px;right:10px}
 #cityActions button {border:none;background:#ffffff10;border-radius:8px;padding:5px 11px;font-size:17px}
 #cityActions button:hover {background:#ffffff30}
-#cityNews {left:170px;top:calc(var(--top) + 10px);font-size:13px;border-color:#ffc845;color:#ffe098;padding:8px 12px}
+#hud {position:fixed;left:170px;top:calc(var(--top) + 10px);width:264px;z-index:9;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
+#hud > * {pointer-events:auto}
+#cityNews {position:static;font-size:13px;border-color:#ffc845;color:#ffe098;padding:8px 12px}
 #btnCouncil.urgent {border-color:#ffc845;color:#ffe098}
 #modeBar {top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 6px 22px #17243855}
 #modeBar select {color:inherit;background:#253246;border:1px solid var(--line);padding:5px;border-radius:6px}
-body[data-mode] :is(#pauseBadge,#cityNews,#cityActions,#guide,#ticker),
+body[data-mode] :is(#pauseBadge,#hud,#busBar,#cityActions,#guide,#ticker),
 body[data-mode="photo"] :is(#topbar,#toolbar,#side,#tooltip,#infoPanel),
 body[data-mode="plan"] #topbar > :not(#statMoney,#btnUndo,#btnRotL,#btnRotR,#btnView) {display:none}
 body[data-mode="plan"] #btnUndo {margin-left:auto}
@@ -274,7 +276,7 @@ body[data-mode="plan"] #toasts {top:58px}
 }
 @media(max-width:900px){
   #toolSearch {display:none}
-  #cityNews {left:72px}
+  #hud {left:72px;width:200px}
   #infoPanel {right:136px}
   #cityActions button {padding:4px}
 }
@@ -297,6 +299,47 @@ body[data-mode="plan"] #toasts {top:58px}
   #statDate {padding:3px}
   #modeBar {font-size:12px;gap:3px}
   #modeBar button {padding:4px 6px}
-  #cityNews {top:auto;bottom:55px;max-width:calc(100vw - 90px)}
+  #hud {width:170px}
   #pauseBadge {max-width:calc(100vw - 210px);font-size:11px;left:44%}
+}
+
+/* Ziele, Szenarien, Nahverkehr */
+#missions {width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:12.5px}
+.hudhead {display:flex;gap:6px;width:100%;align-items:center;background:none;border:0;padding:3px 0;text-align:left}
+.hudhead b {flex:1;font-size:13px}
+.hudhead small,.quest small {color:var(--muted)}
+.goal {display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:4px 0}
+.goal b {font-variant-numeric:tabular-nums}
+.goal.ok {color:#8be29b}
+.goalbar {display:block;flex-basis:100%;height:4px;margin-top:3px;background:#ffffff1c;border-radius:3px;overflow:hidden}
+.goalbar i {display:block;height:100%;background:var(--accent)}
+.goal.ok .goalbar i {background:var(--good)}
+.quest {cursor:pointer;border-top:1px solid var(--line);padding:3px 0}
+#busBar {left:50%;transform:translateX(-50%);bottom:54px;padding:8px 10px;max-width:94vw;flex-wrap:wrap;justify-content:center}
+.dot {width:14px;height:14px;border-radius:50%;flex:none}
+.branches {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.branches h4 {margin:6px 0 8px}
+.perk {display:block;width:100%;text-align:left;margin-bottom:8px;position:relative}
+.perk small {display:block;color:#b9c9de;margin-top:3px}
+.perk em {font-style:normal;font-size:12px;color:#ffe098}
+.perk.own {opacity:1;border-color:var(--good);background:#3fbf5a22}
+.awards {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.awards > div {display:flex;gap:10px;align-items:center;background:#ffffff0a;border-radius:9px;padding:8px 10px;color:var(--muted)}
+.awards > .own {color:var(--text);background:#ffc84518}
+.awards i {font-style:normal;font-size:20px}
+.awards small {display:block;color:var(--muted)}
+.scens {display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.scens article {display:flex;flex-direction:column;background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:12px}
+.scens h4 {margin:0;font-size:16px;display:flex;gap:6px}
+.scens h4 span {margin-left:auto}
+.scens p {margin:6px 0;color:#c9d4e2;flex:1}
+.scens ul {margin:4px 0 8px;padding:0;list-style:none;font-size:13px}
+.scens small {color:var(--muted);margin-bottom:8px}
+@media(max-width:700px){.branches,.awards {grid-template-columns:1fr}}
+.ordinance .goal > span {flex:none;max-width:75%}
+.ordinance .goalbar {flex:0 0 100%}
+#busBar {width:max-content}
+@media(max-width:700px){
+  #hud {top:calc(var(--top) + 62px)}
+  #busBar {left:72px;right:8px;width:auto;max-width:none;transform:none}
 }

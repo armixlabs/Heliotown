@@ -573,6 +573,11 @@
     }
 
     if(!ui.overlay)for(const a of s.civic.active)label(SC.Civic.events[a.id].icon,(a.tile%W+.5)*ts-view.x,(Math.floor(a.tile/W)+.3)*ts-view.y,Math.max(13,ts*.7),'#fff');
+    if(ts>=9) for(const b of SC.Transit.vehicles(s,t/1000)){
+      const lx=b.v[0]?ts*.46:ts*.2,ly=b.v[0]?ts*.2:ts*.46;
+      ctx.fillStyle=b.color;ctx.fillRect(b.x*ts-view.x-lx/2,b.y*ts-view.y-ly/2,lx,ly);
+    }
+    SC.Transit.drawPlan(ctx,s,(x,y)=>[x*ts-view.x,y*ts-view.y],ts,ui);
     // Vorschau
     const pv = ui.preview;
     if (pv) {

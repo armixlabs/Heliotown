@@ -100,10 +100,11 @@
     Object.entries(o)
       .map(([k, v]) => {
         if (k === 'solar' || k === 'trees') return label(k);
-        const val = ['joy', 'jobs', 'expense', 'income', 'visitors'].includes(k) ? v : Math.round(100 * v) + '%';
+        const val = ['joy', 'jobs', 'expense', 'income', 'visitors', 'crime'].includes(k) ? v : Math.round(100 * v) + '%';
         return label(k === 'jobs' ? 'jobCount' : k) + ' ' + (v > 0 ? '+' : '') + val;
       })
       .join(' · ');
+  SC.describeEffects = desc;
   function hall(s) {
     return s.buildings.some((b) => b.t === SC.BKEY.cityhall.id && C.working(s, b));
   }
@@ -132,13 +133,14 @@
           html += '<div class="proposal"><strong>' + esc(t('case.' + p.id)) + '</strong>';
           if (p.crisis) html += '<p>' + t('event.' + p.crisis) + ' · ' + t('event.' + p.crisis + '.desc') + '</p>';
           for (const [i, opt] of C.cases[p.id].entries()) {
-            const detail = [money(-opt.cost), opt.months ? label('months', { n: opt.months }) : '', desc(opt.effects)]
+            const price = C.price(s, opt.cost);
+            const detail = [money(-price), opt.months ? label('months', { n: opt.months }) : '', desc(opt.effects)]
               .filter(Boolean)
               .join(' · ');
             html += btn(
               'vote' + i,
               esc(t('case.' + p.id + '.' + i)) + '<small>' + detail + '</small>',
-              opt.cost > 0 && opt.cost > s.money
+              price > 0 && price > s.money
             );
           }
           html += '</div>';
@@ -213,7 +215,8 @@
             .join('') || label('none'));
         const wait = 12 - (c.elapsed - c.lastParty);
         html += head(label('parties')) + (wait > 0 ? '<p>' + label('cooldown', { n: wait }) + '</p>' : '');
-        for (const [id, cost] of Object.entries(partyPrices)) {
+        for (const [id, base] of Object.entries(partyPrices)) {
+          const cost = C.price(s, base);
           const stadium = id === 'cup' && !s.buildings.some((b) => b.t === SC.BKEY.stadium.id);
           html +=
             '<div class="ordinance"><span>' +
@@ -265,8 +268,9 @@
               jump({ x: i % s.W, y: Math.floor(i / s.W) });
             } else if (id.startsWith('party')) {
               const key = id.slice(5);
+              const cost = C.price(s, partyPrices[key]);
               if (C.start(s, key)) {
-                s.money -= partyPrices[key];
+                s.money -= cost;
                 c.lastParty = c.elapsed;
               }
               refresh();
@@ -476,7 +480,7 @@
       if (plan && $('planCost')) $('planCost').textContent = label('base') + ' · ' + money(plan.s.money - s.money);
     }
     $('cityActions')
-      .querySelectorAll('button')
+      .querySelectorAll('[data-a=plan],[data-a=photo],[data-a=timeline]')
       .forEach((b) => (b.onclick = () => (b.dataset.a === 'timeline' ? timeline() : enter(b.dataset.a))));
     $('btnCouncil').onclick = () => council();
     $('cityNews').onclick = () => council(G.s.civic.pending ? 'overview' : 'events');

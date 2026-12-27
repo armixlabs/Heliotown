@@ -129,14 +129,20 @@
   Sim.computeMaps = function (s) {
     const { W, H, N, kind, zone, lvl, terrain } = s;
     Sim.computeRoadDist(s);
+    const bus = SC.Transit.update(s);
 
     // Verkehr
     const dens = new Float32Array(N);
     for (let i = 0; i < N; i++) if (kind[i] === K.ZONE) dens[i] = lvl[i] * (zone[i] === 2 ? 1.4 : zone[i] === 3 ? 1.1 : 1);
     blur(dens, W, H, 2);
-    const fx=s.fx, traffic=1+(fx.traffic||0);
-    for(let i=0;i<N;i++) s.traffic[i]=SC.isRoad(kind[i]) ? Math.min(255,dens[i]*70*traffic*(s.street[i]===2?.5:s.street[i]===3?.75:1)):0;
+    let commuters = 0;
+    for (let i = 0; i < N; i++) if (kind[i] === K.ZONE && zone[i] === 1) commuters += C.capacity(s, 1, lvl[i]) * 0.55;
+    bus.share = Math.min(1, bus.riders / Math.max(1, commuters));
+    const fx=s.fx, traffic=Math.max(.2,1+(fx.traffic||0));
+    for(let i=0;i<N;i++) s.traffic[i]=SC.isRoad(kind[i]) ? Math.min(255,dens[i]*70*traffic*(s.street[i]===2?.5:s.street[i]===3?.75:1)*SC.Transit.relief(s,i,bus.share)):0;
     for(const a of s.civic.active) if(a.id==='crash' && SC.isRoad(kind[a.tile])) s.traffic[a.tile]=255;
+
+    s.jam = SC.Transit.congestion(s);
 
     // Versorgung (Abdeckung)
     for (const key in s.cov) s.cov[key].fill(0);
@@ -188,7 +194,7 @@
     for (let i = 0; i < N; i++) if (kind[i] === K.ZONE) cs[i] = lvl[i] * (zone[i] === 1 ? 9 : zone[i] === 2 ? 13 : 7);
     blur(cs, W, H, 2);
     for (let i = 0; i < N; i++) {
-      let c = cs[i] * 2.2 + (40 - SC.clamp(base(i),0,100)) * 0.25 - s.cov.police[i] * 85;
+      let c = cs[i] * 2.2 + (40 - SC.clamp(base(i),0,100)) * 0.25 - s.cov.police[i] * 85 + (cs[i] > 0.5 ? fx.crime || 0 : 0);
       if (kind[i] !== K.ZONE && cs[i] < 0.5) c = Math.min(c, 0);
       s.crime[i] = SC.clamp(c, 0, 100);
     }
@@ -260,6 +266,9 @@
         attractions += bt.visits || (bt.landmark ? 20 : 0);
       }
     st.upgraded = upgraded;
+    st.riders = SC.Transit.of(s).riders;
+    st.transit = Math.round(100 * SC.Transit.of(s).share);
+    st.congestion = s.jam || 0;
     st.education = Math.round((100 * educated) / Math.max(1, pop));
     st.health = Math.round((100 * healthy) / Math.max(1, pop));
     st.leisure = Math.round((100 * leisure) / Math.max(1, pop));
@@ -289,6 +298,8 @@
       pollution: -Math.round(st.avgPol * 0.19),
       supply: -Math.round((45 * unsafe) / Math.max(1, pop)),
       jobs: -Math.round(st.unemployment * 0.2),
+      traffic: -Math.min(12, Math.round(Math.max(0, st.congestion - 12) * 0.4)),
+      transit: Math.min(6, Math.round(st.transit * 0.15)),
       council: fx.joy || 0
     };
     st.joy = pop ? SC.clamp(60 + Object.values(st.factors).reduce((a, b) => a + b, 0), 0, 100) : 0;
@@ -308,6 +319,10 @@
     r += (7 - tr) * 0.07 + (P ? (st.joy - 60) * 0.003 : 0);
     i += (7 - ti) * 0.07 + (s.fx.i || 0);
     c += (7 - tc) * 0.07 + (s.fx.c || 0) + Math.min(0.2, st.visitors / 1500);
+    // Im Stau kommen weder Kunden noch Lieferungen an
+    const jam = Math.max(0, (st.congestion || 0) - 15) * 0.005;
+    c -= jam;
+    i -= jam;
     if (s.buildings.some((b) => SC.BTYPES[b.t].key === 'stadium' && SC.Civic.working(s, b))) {
       c += 0.15;
       r += 0.05;
@@ -374,6 +389,7 @@
     if (d < -0.05) add('gr.demand' + 'RCI'[z - 1]);
     if (z === 1 && pol > 0.2) add('gr.pollution');
     if (z !== 3 && cr > 0.3) add('gr.crime');
+    if (z !== 1 && s.stats.congestion > 25) add('gr.jam');
     if (s.civic.rates[z-1]>=10) add('gr.tax',{n:s.civic.rates[z-1]});
     if (!items.length && l < cap) add('gr.ok', null, true);
     return { lvl: l, cap, items };
@@ -449,7 +465,10 @@
     power = Math.round(power);
     services = Math.round(services);
     const roads = Math.round((st.roads * 0.08 + st.bridges * 0.6 + st.wires * 0.03 + st.upgraded * 0.12) * mult);
-    const expenses = services + power + roads + interest + policy;
+    const bus = SC.Transit.of(s), projects = SC.Missions.projectCost(s);
+    // Verwaltung: große Städte brauchen überproportional viel Personal
+    const admin = Math.round((Math.max(0, st.pop - 2000) * 0.05 + Math.max(0, st.pop - 10000) * 0.08) * mult);
+    const expenses = services + power + roads + interest + policy + bus.cost + projects + admin;
     return {
       income,
       services,
@@ -459,8 +478,11 @@
       policy,
       tourism,
       events,
+      transit: bus.income - bus.cost,
+      projects,
+      admin,
       expenses,
-      net: income + tourism + events - expenses
+      net: income + tourism + events + bus.income - expenses
     };
   };
 
@@ -504,6 +526,7 @@
     const b = Sim.estimateBudget(s);
     s.money += b.net;
     s.budget = b;
+    SC.Missions.payProjects(s, b.projects);
 
     // Brände entstehen
     if (s.disasters && s.stats.pop > 150) {
@@ -531,6 +554,7 @@
     if (s.month > 11) { s.month=0; s.year++; }
     C.month(s);
     Sim.recomputeAll(s);
+    SC.Missions.month(s);
     if (!s.month) SC.emit('newYear', s);
     SC.emit('month', s);
   };

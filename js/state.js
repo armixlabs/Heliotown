@@ -57,6 +57,10 @@
   };
 
   // ---------- Kartengenerierung ----------
+  SC.MAP_TYPES = {
+    river: {}, coast: {}, islands: { water: 0.08, noRiver: true }, lakes: { water: 0.02, noRiver: true },
+    forest: { water: -0.05, trees: -0.12 }, plain: { water: -0.17, trees: 0.08, noRiver: true }
+  };
   function makeNoise(rand, W, H, cell) {
     const gw = Math.ceil(W / cell) + 2, gh = Math.ceil(H / cell) + 2;
     const g = new Float32Array(gw * gh);
@@ -76,23 +80,32 @@
     const W = s.W, H = s.H;
     const n1 = makeNoise(rand, W, H, 26), n2 = makeNoise(rand, W, H, 11), n3 = makeNoise(rand, W, H, 4);
     const f1 = makeNoise(rand, W, H, 13), f2 = makeNoise(rand, W, H, 5);
-    const waterLevel = opts.water != null ? opts.water : 0.37;
+    // Kartentypen verschieben Wasser- und Waldgrenze; 'river' entspricht der ursprünglichen Landschaft
+    const type = opts.type || 'river', land = SC.MAP_TYPES[type] || {};
+    const waterLevel = (opts.water != null ? opts.water : 0.37) + (land.water || 0);
+    const treeLevel = 0.58 + (land.trees || 0);
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         let h = n1(x, y) * 0.55 + n2(x, y) * 0.3 + n3(x, y) * 0.15;
         const cx = (x - W / 2) / (W / 2), cy = (y - H / 2) / (H / 2);
         h += 0.09 * (1 - Math.min(1, Math.sqrt(cx * cx + cy * cy)));
+        if (type === 'coast') h += SC.clamp((x / W - 0.3) * 1.1, -0.3, 0.22);
+        else if (type === 'lakes') h = h * 0.45 + n2(x, y) * 0.55;
+        else if (type === 'islands') {
+          h = h * 0.6 + n2(x, y) * 0.4;
+          h += 0.05 - 0.4 * Math.pow(Math.max(Math.abs(cx), Math.abs(cy)), 6);
+        }
         if (h < waterLevel) s.terrain[i] = T.WATER;
         else {
           const f = f1(x, y) * 0.7 + f2(x, y) * 0.3;
-          if ((f > 0.58 && rand() < 0.9) || rand() < 0.015) s.terrain[i] = T.TREES;
+          if ((f > treeLevel && rand() < 0.9) || rand() < 0.015) s.terrain[i] = T.TREES;
           else s.terrain[i] = T.GRASS;
         }
       }
     }
     // Fluss
-    if (opts.river !== false && rand() < 0.8) {
+    if (opts.river !== false && !land.noRiver && rand() < 0.8) {
       const vertical = rand() < 0.5;
       let x = vertical ? W * (0.2 + rand() * 0.6) : 0;
       let y = vertical ? 0 : H * (0.2 + rand() * 0.6);
@@ -116,7 +129,7 @@
 
   SC.newGame = function (opts) {
     const s = SC.createState({ W: opts.size, H: opts.size, name: opts.name, seed: opts.seed, money: opts.money, disasters: opts.disasters });
-    SC.generateTerrain(s, { water: opts.water });
+    SC.generateTerrain(s, { water: opts.water, type: opts.type });
     SC.notify(s, 'msg.welcome', { city: s.name }, 'good');
     return s;
   };
@@ -149,6 +162,8 @@
         if (k !== K.EMPTY && k !== K.RUBBLE) return 0;
         if (k === K.EMPTY || k === K.RUBBLE) return ter === T.WATER ? SC.COST.wireWater : SC.COST.wire + treeCost(s, i) + rub;
         return -1;
+      case 'bus':
+        return isRoad(k) ? SC.Transit.PRICE.stop : -1;
       case 'zoneR': case 'zoneC': case 'zoneI':
         if (ter === T.WATER) return -1;
         if (k === K.ZONE) return s.zone[i] === tool.zone ? 0 : (s.lvl[i] === 0 ? SC.COST.zone : -1);
@@ -189,6 +204,7 @@
 
   // Führt Aktion aus. Rückgabe: Kosten, -1 ungültig, -2 gesperrt, -3 kein Geld, -4 schon gebaut, -5 nicht am Wasser
   Act.apply = function (s, tool, x, y) {
+    if (tool.id === 'bus') return -1; // Linien legt SC.Transit.add an
     const c = Act.check(s, tool, x, y);
     if (c < 0) return c;
     if (c > 0 && c > s.money) return -3;

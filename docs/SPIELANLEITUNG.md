@@ -1,10 +1,10 @@
 # Heliotown spielen
 
-[Zurück zur Übersicht](../README.md) · [Steuerung](#steuerung) · [Stadtrat](#stadtrat) · [Ereignisse](#ereignisse) · [Baukatalog](#baukatalog) · [Spielstände](#spielstände)
+[Zurück zur Übersicht](../README.md) · [Szenarien](#szenarien) · [Ziele](#ziele-und-stadtprofil) · [Buslinien](#buslinien) · [Steuerung](#steuerung) · [Stadtrat](#stadtrat) · [Ereignisse](#ereignisse) · [Baukatalog](#baukatalog) · [Spielstände](#spielstände)
 
 ## Die ersten Häuser
 
-Unter **Neues Spiel** wählst du einen Namen, eine Karte mit 64, 96 oder 128 Feldern je Seite und die Schwierigkeit. Auf „Leicht“ startest du mit 50.000 € und zahlst 15 % weniger Unterhalt. „Normal“ beginnt mit 20.000 €. Auf „Schwer“ stehen dir 10.000 € zur Verfügung und der Unterhalt steigt um 15 %.
+Unter **Neues Spiel** wählst du einen Namen, eine Landschaft, eine Karte mit 64, 96 oder 128 Feldern je Seite und die Schwierigkeit. Zur Auswahl stehen Flusstal, Küste, Inseln, Seenplatte, Waldland und Ebene. Auf „Leicht“ startest du mit 50.000 € und zahlst 15 % weniger Unterhalt. „Normal“ beginnt mit 20.000 €. Auf „Schwer“ stehen dir 10.000 € zur Verfügung und der Unterhalt steigt um 15 %.
 
 1. Pausiere mit der **Leertaste**. Setze ein Windrad und ziehe eine Straße direkt daran vorbei. Das Windrad versorgt 50 Felder.
 2. Ziehe mit **W** einen kleinen Wohnblock entlang der Straße auf. Ergänze mit **G** etwas Gewerbe und mit **I** Industrie. Lass zwischen Industrie und Wohnhäusern Platz für Grünflächen.
@@ -13,6 +13,60 @@ Unter **Neues Spiel** wählst du einen Namen, eine Karte mit 64, 96 oder 128 Fel
 5. Baue einen Park oder eine Schule, sobald der Haushalt es zulässt. Achte beim Platzieren auf die Anzahl der Einwohner in Reichweite.
 
 **Warum wächst die Stadt nicht weiter?** Eine Zone braucht Strom und eine Straße in höchstens drei Feldern Abstand. Die zweite Ausbaustufe wird bei 250 Einwohnern möglich, die dritte bei 2.000. Für Wohnen und Gewerbe muss außerdem der Bodenwert mindestens 20 bzw. 42 betragen. Schlechte Luft, Kriminalität und niedrige Nachfrage bremsen das Wachstum.
+
+## Szenarien
+
+Im Hauptmenü unter **🏆 Szenarien** warten sieben Aufgaben. Alle Ziele müssen am selben Monatsende erfüllt sein. Die Ausgangslage wirkt bis zum Ende des Szenarios.
+
+| Szenario | Ziele | Zeit | Gold | Silber |
+| --- | --- | ---: | ---: | ---: |
+| 🌱 Gründerzeit | Einwohner ≥ 5.000, Zufriedenheit ≥ 70 % | 8 Jahre | 2 Jahre | 4,5 Jahre |
+| 🏭 Smogtal | Luftbelastung ≤ 6 %, Zufriedenheit ≥ 75 %, Einwohner ≥ 5.000 | 10 Jahre | 5 Jahre | 7,5 Jahre |
+| 💸 Schuldenberg | Schulden ≤ 0 €, Kassenstand ≥ 25.000 €, Zufriedenheit ≥ 60 % | 10 Jahre | 5 Jahre | 7,5 Jahre |
+| 🏝️ Inselreich | Einwohner ≥ 15.000, Gäste ≥ 500 | 12 Jahre | 5 Jahre | 8 Jahre |
+| 🚦 Stoßzeit | Fahrgäste ≥ 5.000, Stau ≤ 8 %, Zufriedenheit ≥ 75 % | 6 Jahre | 1,5 Jahre | 3 Jahre |
+| 🌞 Sonnenwende | Kohlekraftwerke ≤ 0, Zonen ohne Strom ≤ 0, Einwohner ≥ 14.000, Zufriedenheit ≥ 75 % | 8 Jahre | 3,5 Jahre | 5,5 Jahre |
+| ⛈️ Sturmküste | Einwohner ≥ 12.000, Zufriedenheit ≥ 75 % | 10 Jahre | 3 Jahre | 6 Jahre |
+
+Die beste Medaille bleibt im Browser gespeichert. Nach dem Ergebnis kannst du ohne Zeitlimit weiterspielen oder neu beginnen.
+
+## Ziele und Stadtprofil
+
+Öffne **🎯** unten rechts. Die Anzeige links oben zeigt laufende Aufgaben und lässt sich einklappen.
+
+**Stadtaufträge** gibt es ab 60 Einwohnern. Höchstens zwei laufen gleichzeitig. Ein erfüllter Auftrag bringt Geld und ein bis zwei Sterne. Unpassende Aufträge kannst du ablehnen.
+
+**Stadtprofil** · Mit Sternen schaltest du dauerhafte Vorteile frei. Die Stufen kosten 2, 4 und 7 Sterne und bauen aufeinander auf.
+
+| Richtung | Stufe 1 | Stufe 2 | Stufe 3 |
+| --- | --- | --- | --- |
+| Grüne Stadt | Straßenbäume, Zufriedenheit +2 | Umweltbelastung −30 % | Solardächer, Leistung +20 %, Zufriedenheit +4 |
+| Wirtschaftsstandort | Gewerbenachfrage +10 %, 120 Jobs | Industrienachfrage +12 %, Verkehr −12 % | Steuern +15 % |
+| Kulturmetropole | 80 Gäste, Zufriedenheit +2 | Bildung +20 %, Zufriedenheit +2 | Besucher +60 %, Zufriedenheit +4 |
+
+**Großprojekte** bezahlst du in Monatsraten. Es läuft immer nur eine Baustelle. Reicht das Geld nicht, ruht der Bau.
+
+| Projekt | Rate | Dauer | Ab Einwohnern | Wirkung |
+| --- | ---: | ---: | ---: | --- |
+| Altstadt sanieren | 1.500 € | 24 Monate | 3.000 | Zufriedenheit +5, 120 Gäste |
+| Großspeicher und Fernwärme | 2.200 € | 24 Monate | 5.000 | Leistung +40 %, Umweltbelastung −15 % |
+| U-Bahn | 3.500 € | 30 Monate | 8.000 | Verkehr −35 %, Zufriedenheit +4 |
+| Weltausstellung | 4.500 € | 36 Monate | 12.000 | 450 Gäste, 600 Jobs, Gewerbenachfrage +15 % |
+| Raumfahrtzentrum | 8.000 € | 48 Monate | 20.000 | 900 Jobs, Steuern +15 %, Zufriedenheit +6 |
+
+**Erfolge** gelten für alle Städte in diesem Browser. In der Beispielstadt sind sie ausgeschaltet. Was eine Szenariostadt schon mitbringt, zählt nicht.
+
+## Buslinien
+
+1. Wähle **🚌 Buslinie** oder drücke **U**.
+2. Klicke nacheinander auf Straßen. Die gestrichelte Linie zeigt den kürzesten Weg.
+3. Klicke auf **Linie eröffnen** oder ein zweites Mal auf die letzte Haltestelle.
+
+Haltestellen wirken im Umkreis von fünf Feldern. Eine gute Linie verbindet Wohnhäuser mit Arbeitsplätzen. Liegen Haltestellen zweier Linien nebeneinander, können Fahrgäste umsteigen. Direkte Strecken sind beliebter als lange Umwege.
+
+Eine Haltestelle kostet 60 €, ein Bus 350 €. Auf „Normal“ kommen monatlich 24 € je Bus und 2 € je Haltestelle hinzu, etwas mehr auf „Schwer“ und etwas weniger auf „Leicht“. Jeder Bus fasst 180 Fahrgäste. Im Dialog **Nahverkehr** siehst du, ob Busse überfüllt sind. Möglich sind acht Linien mit je zwölf Haltestellen und acht Bussen. Wird eine Straße auf der Strecke abgerissen, steht die Linie still.
+
+**Stau** senkt ab 12 % die Zufriedenheit und ab 15 % die Nachfrage nach Gewerbe und Industrie. Neben Bussen helfen Radwege, vierspurige Straßen und die U-Bahn.
 
 ## Steuerung
 
@@ -26,7 +80,7 @@ Unter **Neues Spiel** wählst du einen Namen, eine Karte mit 64, 96 oder 128 Fel
 | `0` / `1` / `2` / `3` | Pause, langsam, normal, schnell |
 | `V` | Isometrische Ansicht oder 2D-Draufsicht |
 | `Z` / `X` | Ansicht um 90° drehen |
-| `Q` / `B` / `R` / `L` | Info, Abriss, Straße, Stromleitung |
+| `Q` / `B` / `R` / `L` / `U` | Info, Abriss, Straße, Stromleitung, Buslinie |
 | `W` / `G` / `I` | Wohnen, Gewerbe, Industrie, auch bei englischer Oberfläche |
 | `Esc` | Aktion abbrechen, Dialog schließen oder Plan verwerfen |
 | `Strg` + `Z` bzw. `⌘` + `Z` | Letzte Bauaktion rückgängig machen |
@@ -48,13 +102,13 @@ Für vorhandene Straßen an Land findest du unter **Straßenausbau** vier Option
 | Radweg | 15 € | Senkt die örtliche Verkehrslast um 25 % |
 | Rückbau | 5 € | Stellt die einfache Straße wieder her |
 
-Jedes Straßenfeld hat jeweils eine Ausbauart. Die Verkehrskarte berechnet die örtliche Belastung aus Bebauung, Ausbau, Beschlüssen und Ereignissen. Die Fahrzeuge auf der Karte veranschaulichen den Verkehr. Eigene Buslinien sind in dieser Version noch nicht verfügbar.
+Jedes Straßenfeld hat jeweils eine Ausbauart. Die Verkehrskarte berechnet die örtliche Belastung aus Bebauung, Ausbau, Beschlüssen und Ereignissen. Die Fahrzeuge auf der Karte veranschaulichen den Verkehr.
 
 ## Stadtrat
 
 Öffne **🏛️** und prüfe unter **Zufriedenheit** die einzelnen Beiträge. Bildung, Gesundheit und Erholung helfen. Arbeitslosigkeit, Kriminalität, Umweltbelastung und fehlende Anschlüsse kosten Punkte. Die Zufriedenheit beeinflusst die Wohnnachfrage.
 
-Ab 150 Einwohnern kann im vierten Spielmonat der erste Antrag eintreffen. Du wählst zwischen drei Antworten. Prüfe die Kosten, Laufzeit und Folgen vor dem Klick. Neue reguläre Anträge folgen frühestens neun Monate nach einem Beschluss. Eine Krise hat Vorrang. Anschließend kehrt ein vertagter Antrag zurück.
+Ab 150 Einwohnern kann im vierten Spielmonat der erste Antrag eintreffen. Du wählst zwischen drei Antworten. Prüfe die Kosten, Laufzeit und Folgen vor dem Klick. Neue reguläre Anträge folgen frühestens sechs Monate nach einem Beschluss. Viele passen zur Lage deiner Stadt, etwa bei Stau, schlechter Luft oder steigenden Mieten. Manche Entscheidungen haben ein Nachspiel: Das Casino oder die geförderte Firma melden sich Monate später wieder. Ab 3.000 Einwohnern steigen einmalige Kosten mit der Stadtgröße. Eine Krise hat Vorrang. Anschließend kehrt ein vertagter Antrag zurück.
 
 ### Verordnungen
 
@@ -74,11 +128,13 @@ Ab 1.000 Einwohnern kannst du das Rathaus bauen. Versorge es mit Strom, um Veror
 
 Über **💰** stellst du die Steuersätze für Wohnen, Gewerbe und Industrie getrennt zwischen 0 und 20 % ein. Der Ausgangswert beträgt jeweils 7 %. Höhere Sätze bremsen die Nachfrage der jeweiligen Zone. Die Budgets für Bildung, Gesundheit, Feuerwehr und Polizei reichen von 50 bis 150 %. Sie beeinflussen sowohl Kosten als auch Wirkung.
 
+Ab 2.000 Einwohnern kostet die **Stadtverwaltung** monatlich 5 € je 100 weitere Einwohner. Ab 10.000 kommen 8 € je 100 hinzu. Große Städte brauchen deshalb eine starke Wirtschaft.
+
 Kredite und Tilgungen erfolgen in Schritten von 5.000 €. Die Schuldengrenze liegt bei 25.000 €. Für 5.000 € zahlst du jeden Spielmonat 25 € Zinsen, bis du den Kredit zurückzahlst.
 
 ## Ereignisse
 
-Unter **🏛️ → Stadtleben** siehst du laufende Ereignisse, ihre Dauer und den Ort. Mit Einwohnern und genügend Geld kannst du alle zwölf Monate selbst eine Veranstaltung buchen. Ein bereits laufendes Ereignis kannst du erst nach seinem Ende erneut buchen.
+Unter **🏛️ → Stadtleben** siehst du laufende Ereignisse, ihre Dauer und den Ort. Die Preise in der Tabelle gelten bis 3.000 Einwohner und steigen danach mit der Stadtgröße. Mit Einwohnern und genügend Geld kannst du alle zwölf Monate selbst eine Veranstaltung buchen. Ein bereits laufendes Ereignis kannst du erst nach seinem Ende erneut buchen.
 
 | Veranstaltung | Einmalig | Dauer | Voraussetzung |
 | --- | ---: | --- | --- |
@@ -89,7 +145,7 @@ Unter **🏛️ → Stadtleben** siehst du laufende Ereignisse, ihre Dauer und d
 
 Automatisch finden unter anderem der Weihnachtsmarkt im Dezember und das Stadtjubiläum alle fünf Spieljahre statt. Hinzu kommen Firmenansiedlungen, Touristenbooms, historische Funde und Staatsbesuche.
 
-**Krisen** bremsen den schnellen Zeitlauf auf Stufe 1. Im Stadtrat kannst du mit 540 € die laufende Krise beenden, für 140 € den Notdienst einsetzen oder die reguläre Hilfe abwarten. Der Notdienst hebt die Zufriedenheit drei Monate lang um fünf Punkte. Bereits entstandene Schäden können bleiben.
+**Krisen** bremsen den schnellen Zeitlauf auf Stufe 1. Im Stadtrat kannst du mit 540 € (in Städten ab 3.000 Einwohnern entsprechend mehr) die laufende Krise beenden, für 140 € den Notdienst einsetzen oder die reguläre Hilfe abwarten. Der Notdienst hebt die Zufriedenheit drei Monate lang um fünf Punkte. Bereits entstandene Schäden können bleiben.
 
 | Krise | Reguläre Dauer |
 | --- | ---: |

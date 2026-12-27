@@ -122,8 +122,9 @@ test('Decisions, fees, emergency priority, expiry and opt-out', () => {
         assert.equal(C.choose(s, index), false);
       }
       s.money = 10000;
+      const price = C.price(s, opt.cost);
       assert(C.choose(s, index));
-      assert.equal(s.money, 10000 - opt.cost);
+      assert.equal(s.money, 10000 - price);
       assert(!C.choose(s, index));
       assert.equal(s.civic.actions.length, Number(opt.months > 0));
     }
@@ -358,4 +359,133 @@ test('Draft isolation, group undo and photo export with a simulated canvas', () 
   assert.equal(album.length, 6);
   assert.equal(album[0].m, 2);
   assert.equal(G.speed, 2);
+});
+const plain = (v) => JSON.parse(JSON.stringify(v));
+function commuterTown() {
+  const s = fresh();
+  s.terrain.fill(0);
+  for (let x = 5; x <= 45; x++) Act.apply(s, TOOL.road, x, 20);
+  for (let k = 0; k < 10; k++)
+    for (const [tool, x] of [['zoneR', 5 + k], ['zoneI', 36 + k]])
+      for (const y of [18, 19, 21, 22]) {
+        Act.apply(s, TOOL[tool], x, y);
+        s.lvl[y * s.W + x] = 3;
+      }
+  Act.apply(s, TOOL.b_coal, 24, 21);
+  Sim.recomputeAll(s);
+  return s;
+}
+test('Bus lines carry commuters, relieve traffic, break with the road and survive saving', () => {
+  const s = commuterTown(),
+    B = SC.Transit,
+    before = s.stats.congestion,
+    stops = [20 * s.W + 9, 20 * s.W + 40];
+  assert.equal(B.add(s, [stops[0]]), false);
+  const money = s.money;
+  assert(B.add(s, stops));
+  assert.equal(s.money, money - B.price(stops));
+  B.setBuses(s, 0, 8);
+  Sim.recomputeAll(s);
+  assert(s.stats.riders > 0);
+  assert(s.stats.riders <= 8 * B.SEATS);
+  assert(s.stats.congestion <= before);
+  assert.equal(copy(s).civic.lines.length, 1);
+  const net = Sim.estimateBudget(s).transit;
+  s.civic.laws.push('tickets');
+  Sim.recomputeAll(s);
+  assert(Sim.estimateBudget(s).transit < net);
+  Act.apply(s, TOOL.bulldoze, 20, 20);
+  Sim.recomputeAll(s);
+  assert.equal(B.of(s).lines[0].ok, false);
+  assert.equal(s.stats.riders, 0);
+});
+test('City tasks, profile and major projects', () => {
+  const s = commuterTown(),
+    c = s.civic,
+    M = SC.Missions;
+  c.elapsed = 5;
+  M.month(s);
+  assert.equal(c.quests.length, 1);
+  assert(!M.met(s, c.quests[0]));
+  c.quests = [{ k: 'pop', n: 1, left: 3, stars: 2, money: 500, from: 0 }];
+  const money = s.money;
+  M.month(s);
+  assert.deepEqual([c.stars, c.questsDone, s.money], [2, 1, money + 500]);
+  assert.equal(M.buyPerk(s, 'filters'), false);
+  assert(M.buyPerk(s, 'lungs'));
+  assert.equal(M.starsLeft(c), 0);
+  assert.equal(M.buyPerk(s, 'lungs'), false);
+  c.quests = [{ k: 'pop', n: 1e7, left: 1, stars: 2, money: 500, from: 0 }];
+  M.month(s);
+  assert(!c.quests.some((q) => q.n === 1e7));
+  assert.equal(c.stars, 2);
+  s.stats.pop = 3000;
+  assert(M.startProject(s, 'oldtown'));
+  assert.equal(M.startProject(s, 'storage'), false);
+  s.money = 100;
+  assert.equal(M.projectCost(s), 0);
+  s.money = 1e6;
+  for (let k = 0; k < 24; k++) M.payProjects(s, M.projectCost(s));
+  assert.equal(c.projects[0].left, 0);
+  assert.equal(M.projectCost(s), 0);
+  assert(M.effects(c).some((e) => e.visitors === 120));
+  const loaded = copy(s);
+  assert.deepEqual(plain(loaded.civic.perks), ['lungs']);
+  assert.deepEqual(plain(loaded.civic.projects), [{ id: 'oldtown', left: 0 }]);
+});
+test('Scenarios start unsolved, end with a medal or time out', () => {
+  const M = SC.Missions;
+  for (const id of Object.keys(M.scenarios)) {
+    const sc = M.scenarios[id],
+      s = M.startScenario(id);
+    assert(!sc.goals.every((g) => M.met(s, g)), id);
+    assert(sc.gold < sc.silver && sc.silver < sc.months, id);
+    assert.equal(copy(s).civic.scenario.id, id);
+    s.civic.scenario.months = sc.months - 1;
+    M.month(s);
+    assert.equal(s.civic.scenario.result, 'lost', id);
+  }
+  const s = M.startScenario('pioneer');
+  s.stats.pop = 6000;
+  s.stats.joy = 80;
+  M.month(s);
+  assert.equal(s.civic.scenario.result, 'gold');
+  assert.equal(s.civic.scenario.months, 1);
+});
+test('Damaged goal data in a save is discarded', () => {
+  const data = plain(SC.serialize(fresh()));
+  Object.assign(data.civic, {
+    scenario: { id: 'constructor', months: 1 },
+    quests: [null, { k: 'toString', n: 1 }, { k: 'built', key: 'nope', n: 1, left: 1, stars: 1, money: 1 }],
+    perks: ['lungs', 'lungs', '__proto__'],
+    projects: [{ id: 'subway', left: -4 }, 7],
+    stars: -3,
+    lines: [null, { stops: 'x' }, { stops: [1, 99999999], buses: 2, color: 0 }]
+  });
+  const c = SC.deserialize(data).civic;
+  assert.equal(c.scenario, null);
+  assert.deepEqual([c.quests.length, c.perks.length, c.projects.length, c.stars, c.lines.length], [0, 1, 0, 0, 0]);
+});
+test('Every landscape type is buildable and distinct', () => {
+  const share = {};
+  for (const type of Object.keys(SC.MAP_TYPES)) {
+    const s = SC.newGame({ size: 64, seed: 5, type });
+    share[type] = s.terrain.filter((v) => v === 1).length / s.N;
+    assert(share[type] < 0.7, type);
+  }
+  assert(share.islands > share.river && share.plain < share.river);
+});
+test('Council proposals need their conditions and chains only follow decisions', () => {
+  const cases = Object.entries(C.cases),
+    next = cases.flatMap(([, options]) => options.map((o) => o.next?.id).filter(Boolean));
+  assert(cases.length >= 20);
+  for (const id of next) assert(C.rules[id].chain, id);
+  for (const [id, rule] of Object.entries(C.rules)) if (rule.chain) assert(next.includes(id), id);
+  const s = commuterTown(),
+    c = s.civic;
+  s.money = 1e6;
+  c.pending = { id: 'startup', left: 3 };
+  assert(C.choose(s, 0));
+  assert.equal(c.queue[0].id, 'startup2');
+  assert.equal(copy(s).civic.queue.length, 1);
 });

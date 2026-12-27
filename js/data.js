@@ -3,7 +3,7 @@
 window.SC = window.SC || {};
 (function (SC) {
   SC.VERSION = 2;
-  SC.RELEASE = '1.3.0';
+  SC.RELEASE = '1.4.0';
 
   // Gelände
   SC.TER = { GRASS: 0, WATER: 1, TREES: 2 };

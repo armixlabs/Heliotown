@@ -43,10 +43,13 @@
   <div id="cityActions" class="hidden">
     <button data-a="plan" data-i18n-title="city.plan">📐</button>
     <button data-a="photo" data-i18n-title="city.photo">📷</button>
+    <button data-a="goals" data-i18n-title="pg.title">🎯</button>
+    <button data-a="bus" data-i18n-title="bus.title">🚌</button>
     <button data-a="timeline" data-i18n-title="city.timeline">📖</button>
   </div>
   <section id="modeBar" class="hidden"></section>
-  <button id="cityNews" class="hidden"></button>
+  <section id="busBar" class="hidden"></section>
+  <div id="hud"><button id="cityNews" class="hidden"></button><div id="missions" class="hidden"></div></div>
   <nav id="toolbar" class="hidden"></nav>
 
   <aside id="side" class="hidden">
@@ -73,12 +76,15 @@
   <script src="js/i18n.js"></script>
   <script src="js/city.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/transit.js"></script>
   <script src="js/council.js"></script>
+  <script src="js/missions.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/render.js"></script>
   <script src="js/render3d.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/panels.js"></script>
+  <script src="js/progress.js"></script>
   <script src="js/ui.js"></script>
   <script>SC.Game.init();</script>
 </body>

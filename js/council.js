@@ -286,13 +286,21 @@
   );
 
   const cases = (C.cases = {});
-  function proposal(id, de, en, options) {
+  // when(s): Voraussetzung für den Antrag. chain: Folgeantrag, den nur ein früherer Beschluss auslöst.
+  // Eine Option kann als sechsten Wert { id, after } einen Folgeantrag nach einigen Monaten vormerken.
+  const rules = (C.rules = {});
+  function proposal(id, de, en, options, rule = {}) {
     pair('case.' + id, de, en);
-    cases[id] = options.map(([d, e, cost, months, effects], i) => {
+    rules[id] = rule;
+    cases[id] = options.map(([d, e, cost, months, effects, next], i) => {
       pair('case.' + id + '.' + i, d, e);
-      return { cost, months, effects };
+      return { cost, months, effects, next };
     });
   }
+  C.proposal = proposal;
+  // Große Städte zahlen mehr: ab 3.000 Einwohnern wachsen einmalige Kosten mit, höchstens auf das Achtfache.
+  C.scale = (s) => SC.clamp((s.stats.pop || 0) / 3000, 1, 8);
+  C.price = (s, cost) => (cost > 0 ? Math.round((cost * C.scale(s)) / 10) * 10 : cost);
   proposal(
     'factory',
     'Ein Autohersteller sucht einen Standort. Welche Auflagen gelten?',
@@ -355,7 +363,18 @@
     story: [],
     frames: [],
     photos: [],
-    lastParty: -12
+    lastParty: -12,
+    lines: [],
+    scenario: null,
+    quests: [],
+    questNext: 3,
+    questsDone: 0,
+    crisesSolved: 0,
+    stars: 0,
+    perks: [],
+    projects: [],
+    queue: [],
+    recent: []
   });
   C.restore = (data, s) => {
     const c = C.create();
@@ -406,6 +425,10 @@
     if (!Object.hasOwn(cases, c.deferred)) c.deferred = '';
     if (!Object.hasOwn(cases, c.pending?.id)) c.pending = null;
     if (c.pending?.crisis && !c.active.some((a) => a.id === c.pending.crisis)) c.pending = null;
+    c.lines = c.lines.filter((l) => SC.Transit.valid(s, l)).slice(0, SC.Transit.MAX_LINES);
+    c.queue = c.queue.filter((q) => q && Object.hasOwn(cases, q.id) && Number.isInteger(q.at));
+    c.recent = c.recent.filter((id) => Object.hasOwn(cases, id)).slice(-12);
+    SC.Missions.restore(c);
     c.photos = c.photos.filter((p) => p && /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(p.url)).slice(-6);
     return c;
   };
@@ -418,6 +441,7 @@
     c.laws.forEach((id) => add(policies[id].effects));
     c.actions.forEach((a) => add(cases[a.id][a.index].effects));
     c.active.forEach((a) => add(events[a.id].effect));
+    SC.Missions.effects(c).forEach(add);
     s.effects = new Set(c.active.map((a) => a.id));
   };
   C.upkeep = (s, bt) => (bt.upkeep * (1 + 0.15 * s.civic.difficulty) * (s.civic.funding[SC.service(bt)] ?? 100)) / 100;
@@ -520,8 +544,8 @@
     if (c.elapsed % 60 === 0) C.start(s, 'jubilee');
     if (s.month === 11) C.start(s, 'market');
     else if (s.month === 6 && !s.effects.has('summer')) C.start(s, 'summer');
-    else if (c.elapsed % 5 === 3 && c.elapsed % 60 !== 0) {
-      const crisis = s.disasters && SC.hash(s.seed + c.elapsed * 7) < 0.43 + 0.13 * c.difficulty;
+    else if (c.elapsed % (c.scenario?.id === 'storm' && !c.scenario.result ? 3 : 5) === (c.scenario?.id === 'storm' && !c.scenario.result ? 0 : 3) && c.elapsed % 60 !== 0) {
+      const crisis = (c.scenario?.id === 'storm' && !c.scenario.result && s.disasters) || s.disasters && SC.hash(s.seed + c.elapsed * 7) < 0.43 + 0.13 * c.difficulty;
       const season = SC.seasonOf(s.month);
       const ids = Object.keys(events).filter(
         (id) =>
@@ -533,9 +557,19 @@
       );
       if (!C.start(s, ids[Math.floor(SC.hash(s.seed + c.elapsed * 13) * ids.length)])) C.start(s, 'visit');
     }
-    if (!c.pending && c.elapsed >= c.next) {
-      const list = ['wood', 'arts', 'schools', 'energy', 'factory', 'expo'];
-      c.pending = { id: list[c.serial++ % list.length] };
+    const due = c.queue.findIndex((q) => q.at <= c.elapsed);
+    if (!c.pending && (due >= 0 || c.elapsed >= c.next)) {
+      let id = due >= 0 ? c.queue.splice(due, 1)[0].id : '';
+      if (!id) {
+        // Nur passende Themen; was zuletzt dran war, kommt erst wieder, wenn alles andere behandelt ist.
+        const fit = Object.keys(cases).filter((k) => k !== 'repair' && !rules[k].chain && (!rules[k].when || rules[k].when(s)));
+        let list = fit.filter((k) => !c.recent.includes(k));
+        if (!list.length) list = fit.filter((k) => k !== c.recent.at(-1));
+        id = list[Math.floor(SC.hash(s.seed + c.elapsed * 31) * list.length)];
+        c.recent = c.recent.concat(id).slice(-12);
+      }
+      c.serial++;
+      c.pending = { id };
       C.story(s, 'city.agenda', { name: '@case.' + c.pending.id });
     }
   };
@@ -543,12 +577,16 @@
     const c = s.civic,
       p = c.pending,
       opt = p && cases[p.id][index];
-    if (!opt || (opt.cost > 0 && opt.cost > s.money)) return false;
-    s.money -= opt.cost;
+    if (!opt) return false;
+    const price = C.price(s, opt.cost);
+    if (price > 0 && price > s.money) return false;
+    s.money -= price;
+    if (p.crisis && index < 2) c.crisesSolved++;
+    if (opt.next) c.queue.push({ id: opt.next.id, at: c.elapsed + opt.next.after });
     if (p.crisis && index === 0) c.active = c.active.filter((a) => a.id !== p.crisis);
     if (opt.months) c.actions.push({ id: p.id, index, left: opt.months });
     C.story(s, 'city.vote', { name: '@case.' + p.id + '.' + index, n: opt.months });
-    if (!p.crisis) c.next = c.elapsed + 9;
+    if (!p.crisis) c.next = c.elapsed + 6;
     c.pending = c.deferred ? { id: c.deferred } : null;
     c.deferred = '';
     SC.Sim.recomputeAll(s);

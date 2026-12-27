@@ -191,6 +191,7 @@
     const s = SC.newGame({ size: 64, name: 'Lichterhafen', money: 150000, seed: 51 });
     s.autosave = false;
     s.flags.guideDone = true;
+    s.flags.demo = true;
     s.month = 5;
     for (let y = 10; y <= 53; y++)
       for (let x = 10; x <= 53; x++) {

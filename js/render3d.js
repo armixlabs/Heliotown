@@ -861,6 +861,16 @@
     const water = s.terrain[i] === T.WATER, z = water ? 0.19 : 0.012;
     const ns = roadAt(s, x, y - 1) || roadAt(s, x, y + 1), ew = roadAt(s, x - 1, y) || roadAt(s, x + 1, y);
     if(D1)streetLife(s,i,rx,ry,z,t);
+    const stop=SC.Transit.of(s).stops.get(i);
+    if(stop&&TW2>=9){
+      // Haltestelle: Wartehäuschen am Gehsteig und Schild in der Linienfarbe
+      box(rx+.04,ry+.04,.3,.12,z,.03,'#9aa3ad','#b9c2cb',true);
+      box(rx+.04,ry+.04,.3,.03,z+.03,.2,'#8fc4d8','#b9e2ef',true);
+      box(rx+.03,ry+.03,.33,.15,z+.23,.03,stop,stop,true);
+      line(rx+.42,ry+.09,z,rx+.42,ry+.09,z+.42,'#59626c',Math.max(1,TW2/28));
+      circleAt(rx+.42,ry+.09,z+.44,Math.max(2,TW2/9),stop);
+      if(NIGHT>.3) glow(rx+.2,ry+.1,z+.2,.5,.6);
+    }
     // Laternen an geraden Stücken
     if (TW2 >= 11 && ns !== ew && (x * 7 + y * 13) % 3 === 0) {
       const lx = rx + 0.07, ly = ry + 0.07, H = 0.62;
@@ -949,6 +959,7 @@
     a.last = t;
     const run = ui.speed > 0 && !ui.dialogOpen;
     const dt = run ? real * [0, 1, 1.5, 2][ui.speed] : 0;
+    a.busTime=(a.busTime||0)+dt;
     // Wolken ziehen auch in der Pause langsam weiter
     for (const c of a.clouds) {
       c.x += real * 0.35; c.y += real * 0.12;
@@ -1048,7 +1059,7 @@
     const [wx, wy] = rotF(s, mx, my);
     const [a] = rotDelta(v[0], v[1]);
     const special={taxi:'#ffbd20',plough:'#ea7e21',van:'#d6e5ec',waste:'#46a762',patrol:'#2363a3',ambulance:'#fcf8df',bus:'#46b7bc'};
-    color=special[kind]||color;
+    if(kind==='linebus') kind='bus'; else color=special[kind]||color;
     const L=kind==='bus'?.53:kind==='car'?.24:.34,Wd=kind==='car'?.12:.15;
     const lx = a !== 0 ? L : Wd, ly = a !== 0 ? Wd : L;
     box(wx - lx / 2, wy - ly / 2, lx, ly, z, kind === 'truck' ? 0.11 : 0.07, color, color, true);
@@ -2122,6 +2133,7 @@
     const onTile = new Map();
     const put = (i, o) => { const l = onTile.get(i); if (l) l.push(o); else onTile.set(i, [o]); };
     for (const c of ag.cars) put(c.i, c);
+    for (const b of SC.Transit.vehicles(s, ag.busTime)) put(b.i, Object.assign(b, { bus: true }));
     for (const b of ag.boats) put(Math.floor(b.y) * s.W + Math.floor(b.x), b);
     for (const [fi, tr] of ag.trucks) {
       if (!tr.path || !tr.path.length) continue;
@@ -2137,7 +2149,8 @@
       if (!l || TW2 < 9) return;
       const z = water ? 0.19 : 0.012;
       for (const o of l) {
-        if (o.truck) drawVehicle(s, o.x, o.y, o.v, z, '#d63a2c', 'truck', t, o.seed);
+        if (o.bus) drawVehicle(s, o.x, o.y, o.v, z, o.color, 'linebus', t);
+        else if (o.truck) drawVehicle(s, o.x, o.y, o.v, z, '#d63a2c', 'truck', t, o.seed);
         else if (o.din != null) { const [mx, my, v] = carPos(s, o); drawVehicle(s, mx, my, v, z, o.c, o.type, t); }
         else drawBoat(s, o, t);
       }
@@ -2207,6 +2220,7 @@
     if(!ui.overlay)for(const a of s.civic.active)gathering(s,a,t);
     drawGlows();
     if(!ui.overlay)ambience(s,t,ui);
+    SC.Transit.drawPlan(ctx,s,(mx,my)=>{const [wx,wy]=rotF(s,mx,my);return [PX(wx,wy),PY(wx,wy,.03)];},TW2,ui);
 
     // Vorschau
     const pv = ui.preview;
